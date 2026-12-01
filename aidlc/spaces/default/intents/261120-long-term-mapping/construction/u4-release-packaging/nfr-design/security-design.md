@@ -1,0 +1,17 @@
+# Release Packaging Security Design
+
+| Requirement | Design | Acceptance |
+| --- | --- | --- |
+| NFR6.1 | A clean job verifies C4–C6 manifests against the full checked-out source revision, the supported contract version, and the declared interface compatibility rules. Each expected evidence entry has an enforced check name, profile, environment, revision, and outcome. Fail closed on missing, conflicting, timed-out, skipped, or failed required software. Retry a transient infrastructure failure with identical inputs and bounded attempts. | Table-driven negative fixtures replace each input identity or software outcome independently and confirm the archive is withheld. |
+| NFR6.2 | A local entry point and CI invoke the same build and test commands. A nonzero command status or branch-aware Python coverage below the configured 90% floor fails the job. Review test-first evidence on the source change and link its immutable record from release evidence. | Run a failing test and a below-floor coverage fixture. The build retains those outcomes and previous successful output remains available. |
+| NFR7.1 | One versioned archive contains ROS and simulation deliverables, firmware, instructions, and a release manifest. The build stages an explicit path list, uses one path spelling per file, and rejects duplicate paths, absolute paths, parent traversal, special files, and links that leave the archive. A symlink must point to an included target after resolution. Hash payload bytes with SHA-256 and record link targets separately. Record the archive and manifest SHA-256 values in the release evidence. Publish only after the archive verifies and a clean extraction away from the build workspace confirms payloads and link targets. | Recreate in a clean directory. Verify archive, manifest, and payload digests. Exercise tampered data, missing targets, and paths or links that leave the bundle. A failed candidate never replaces a successful one. |
+| NFR7.2 | Use production outputs from clean build directories and an allowlist. Include configuration templates with empty credential fields. Keep robot keys, Wi-Fi secrets, operator map data, and local runtime state outside the build input and artifact paths. A maintainer initiates installation, launch, flashing, and physical commissioning. | Seed the build workspace with private test fixtures and show they are absent from the archive and evidence. Check that the build has no action that starts hardware. |
+| NFR7.3 | Each evidence record names its profile and environment and uses the C4–C6 outcomes. An automated software run cannot mark a supervised physical check passed. Mark hardware checks pending until the recorded supervised outcome is available. Verify local operation with external services unavailable while preserving the laptop-to-robot local network. | Exercise a C5 runtime without external access and retain the result. Review the evidence for clear software versus supervised hardware outcomes and check the operator instructions against FR10. |
+
+The packaging Unit has no separate `performance-requirements`, `scalability-requirements`, `reliability-requirements`, `observability-requirements`, or `functional-spec`. The control and evidence requirements are in the Unit sources below.
+
+## Sources
+
+- [Security requirements](../nfr-requirements/security-requirements.md)
+- [Technology decisions](../nfr-requirements/tech-stack-decisions.md)
+- [C4–C6 contract](../../../inception/contract-design/contract-summary.md)

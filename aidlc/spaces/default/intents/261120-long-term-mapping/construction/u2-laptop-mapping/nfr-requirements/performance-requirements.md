@@ -1,0 +1,14 @@
+# U2 Laptop Mapping Performance Requirements
+
+| ID | Requirement | Verification |
+| --- | --- | --- |
+| NFR1.1 | Run autonomous mapping for two hours on the target laptop in a representative indoor layout at the 100 m² boundary. Keep reachable exploration available throughout the endurance fixture. | Record laptop, profile, world, input rates, storage medium and source revision. Verify usable session state and recoverable committed progress. Exercise exhaustion in a separate run. |
+| NFR1.2 | Keep operator status and accepted/rejected command acknowledgements responsive during mapping and checkpointing. Use a provisional one-second end-to-end deadline for a status response or acknowledgement in the target-laptop workload. | Use client monotonic timestamps under the endurance workload, including a concurrent checkpoint. Report both maximum and p95. Save and relocalization outcomes have separate deadlines. |
+| NFR4.1 | Keep corresponding fixed-wall edges within 0.15 m on overlapping observations before and after reload, including the temporary-obstacle fixture. | Compare the same edges against a pre-obstacle baseline in a common map frame. Check the reobserved footprint separately for saved occupancy and traversability. |
+| NFR5.1 | Within 60 seconds from eligible recovery start, apply a reliable current pose or report failure while stopped. Internal retries share that monotonic deadline. | Exercise distinctive open, distinctive limited-clearance and ambiguous placements. For the two distinctive cases, use independent simulator ground truth to measure translation and wrapped heading error at proposed arming. Freeze both acceptance limits before running the fixtures. Both distinctive fixtures must recover and resume within 60 seconds, with measured errors within both limits before arming. The ambiguous fixture must stay stopped and report failure by the deadline. |
+| NFR5.2 | Set simulation translation and heading budgets so their combined worst-case displacement at the edge of the robot footprint stays inside the smaller fixture clearance after accounting for map, reference and tracking uncertainty. Require the clearance budget to be positive and apply the same limits to both distinctive cases. | Document the geometry, baseline uncertainty and both numeric limits in NFR Design. Test each dimension at its limit and beyond, plus a combined near-limit pose. Require the estimator to reject competing plausible poses using independent in-run confidence checks. Evaluate the ground-truth errors only in the acceptance harness. |
+
+## Sources
+
+- [Approved requirements](../../../inception/requirements-analysis/requirements.md) and [contracts C1, C2, C5, C7](../../../inception/contract-design/contract-summary.md)
+- [Unit 2 decisions](nfr-requirements-questions.md) and [functional design](../functional-design/functional-spec.md)

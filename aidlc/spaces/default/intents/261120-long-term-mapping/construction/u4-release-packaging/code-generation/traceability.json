@@ -1,0 +1,74 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-release-packaging",
+  "upstream_ids": [
+    "AC5.2.1",
+    "AC5.2.2",
+    "AC5.2.3",
+    "AC5.3.1",
+    "AC5.3.2",
+    "AC5.3.3",
+    "NFR6.1",
+    "NFR6.2",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3"
+  ],
+  "coverage": [
+    {
+      "id": "AC5.2.1",
+      "status": "OK",
+      "target": "scripts/release_archive.py"
+    },
+    {
+      "id": "AC5.2.2",
+      "status": "OK",
+      "target": "docs/release-packaging.md"
+    },
+    {
+      "id": "AC5.2.3",
+      "status": "OK",
+      "target": "scripts/release_evidence.py"
+    },
+    {
+      "id": "AC5.3.1",
+      "status": "OK",
+      "target": "docs/release-packaging.md"
+    },
+    {
+      "id": "AC5.3.2",
+      "status": "OK",
+      "target": ".github/workflows/amr-release.yml"
+    },
+    {
+      "id": "AC5.3.3",
+      "status": "OK",
+      "target": "scripts/amr_release_checks.sh"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "scripts/release_evidence.py"
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "scripts/amr_release_checks.sh"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "scripts/amr_release.py"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "scripts/release_archive.py"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "scripts/release_evidence.py"
+    }
+  ]
+}

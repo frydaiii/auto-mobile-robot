@@ -1,0 +1,97 @@
+"""Opt-in U2 laptop mapping launch description with private runtime and map store validation."""
+import os
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def validate_runtime_dir(path: str | Path) -> Path:
+    runtime = Path(path)
+    if (
+        not runtime.is_absolute()
+        or not runtime.is_dir()
+        or runtime.is_symlink()
+        or runtime.stat().st_uid != os.getuid()
+        or runtime.stat().st_mode & 0o077
+    ):
+        raise ValueError('runtime_dir must be an absolute, owner-only directory (0700)')
+    return runtime
+
+
+def launch_setup(context):
+    runtime = validate_runtime_dir(LaunchConfiguration('runtime_dir').perform(context))
+    map_root = LaunchConfiguration('map_root').perform(context)
+    profile_id = LaunchConfiguration('profile_id').perform(context)
+    config_file = LaunchConfiguration('config_file').perform(context)
+    with_slam = context.launch_configurations.get('with_slam', 'false').lower() == 'true'
+    with_sim = context.launch_configurations.get('with_sim', 'false').lower() == 'true'
+    rviz = context.launch_configurations.get('rviz', 'false').lower() == 'true'
+    gui = context.launch_configurations.get('gui', 'false').lower()
+    bringup_share = Path(get_package_share_directory('amr_bringup'))
+    actions = [
+        Node(
+            package='amr_bringup',
+            executable='laptop_mapping',
+            name='laptop_mapping',
+            arguments=[
+                '--runtime-dir', str(runtime),
+                '--map-root', map_root,
+                '--profile-id', profile_id,
+                '--config', config_file,
+                '--use-ros',
+            ],
+            output='screen',
+        ),
+    ]
+    if with_sim:
+        actions.append(
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(str(bringup_share / 'launch' / 'simulation_profiles.launch.py')),
+                launch_arguments={
+                    'runtime_dir': str(runtime),
+                    'gui': gui,
+                }.items(),
+            )
+        )
+    if with_slam:
+        slam_share = Path(get_package_share_directory('slam_toolbox'))
+        actions.append(
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(str(slam_share / 'launch' / 'online_async_launch.py')),
+                launch_arguments={
+                    'use_sim_time': 'true',
+                    'slam_params_file': str(bringup_share / 'config' / 'slam.yaml'),
+                }.items(),
+            )
+        )
+    if rviz:
+        actions.append(
+            Node(
+                package='rviz2',
+                executable='rviz2',
+                arguments=['-d', str(bringup_share / 'config' / 'mapping.rviz')],
+                parameters=[{'use_sim_time': True}],
+                output='screen',
+            )
+        )
+    return actions
+
+
+def generate_launch_description() -> LaunchDescription:
+    default_config = str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml')
+    return LaunchDescription([
+        DeclareLaunchArgument('runtime_dir', description='Owner-only runtime IPC directory'),
+        DeclareLaunchArgument('map_root', description='Owner-only durable map store directory'),
+        DeclareLaunchArgument('profile_id', default_value='simulation', choices=['simulation', 'physical']),
+        DeclareLaunchArgument('config_file', default_value=default_config),
+        DeclareLaunchArgument('gui', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('with_sim', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('with_slam', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
+        OpaqueFunction(function=launch_setup),
+    ])

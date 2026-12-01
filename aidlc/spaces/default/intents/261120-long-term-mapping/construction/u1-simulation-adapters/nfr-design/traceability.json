@@ -1,0 +1,50 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-simulation-adapters",
+  "upstream_ids": [
+    "NFR6.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6"
+  ],
+  "coverage": [
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "Test-first regression and branch coverage in Verification"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "Authenticated operator socket, trusted coordinator channel and selected drive ingress"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Two-second monotonic handover deadline and stopped timeout"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "Epoch-bound explicit resume with fault revision, current authorization and stopped restart"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "Validated stream envelope, truthful state and rejection reasons"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "Per-stream age-adjusted steady deadlines and independent stop publication"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "Durable-in-epoch pending event with bounded diagnostics and reconnect state"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u4-release-packaging",
+  "upstream_ids": [
+    "NFR6.1",
+    "NFR6.2",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3"
+  ],
+  "coverage": [
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "Exact CI checkout and required evidence gate"
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "Local and CI verification entry points with coverage gate"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "One verified artifact with related digest evidence"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Clean CI workspace, scoped access and allowlisted staging"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "Run-scoped monitoring and distinct commissioning outcomes"
+    }
+  ]
+}

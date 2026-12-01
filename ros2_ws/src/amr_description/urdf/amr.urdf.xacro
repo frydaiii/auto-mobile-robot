@@ -43,6 +43,9 @@
   <xacro:arg name="bumper_width" default="0.070"/>
   <xacro:arg name="bumper_rate" default="50"/>
   <xacro:arg name="bumper_plugin_path" default="libamr_bumper_state.so"/>
+  <xacro:arg name="mode_profile" default="false"/>
+  <xacro:arg name="mode_profile_plugin_path" default="libamr_mode_profile.so"/>
+  <xacro:arg name="actuator_socket" default=""/>
   <xacro:property name="r" value="$(arg wheel_radius)"/>
   <xacro:property name="w" value="$(arg wheel_width)"/>
   <xacro:property name="sep" value="$(arg wheel_separation)"/>
@@ -233,13 +236,22 @@
     <plugin filename="$(arg bumper_plugin_path)" name="amr_simulation::BumperState">
       <rate>$(arg bumper_rate)</rate>
     </plugin>
-    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+    <xacro:unless value="$(arg mode_profile)">
+      <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
       <left_joint>left_wheel_joint</left_joint><right_joint>right_wheel_joint</right_joint>
       <wheel_separation>${sep}</wheel_separation><wheel_radius>${r}</wheel_radius>
       <topic>/model/amr/cmd_vel</topic><odom_topic>/model/amr/odometry</odom_topic>
       <tf_topic>/model/amr/tf</tf_topic><frame_id>odom</frame_id><child_frame_id>base_link</child_frame_id>
       <odom_publish_frequency>50</odom_publish_frequency>
-    </plugin>
+      </plugin>
+    </xacro:unless>
+    <xacro:if value="$(arg mode_profile)">
+      <plugin filename="$(arg mode_profile_plugin_path)" name="amr_simulation::ModeProfile">
+        <socket>$(arg actuator_socket)</socket>
+        <wheel_separation>${sep}</wheel_separation><wheel_radius>${r}</wheel_radius>
+        <max_wheel_rpm>$(arg max_wheel_rpm)</max_wheel_rpm>
+      </plugin>
+    </xacro:if>
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
       <topic>/model/amr/joint_states</topic>
       <joint_name>left_wheel_joint</joint_name><joint_name>right_wheel_joint</joint_name>

@@ -1,0 +1,65 @@
+# Long-Term 2D Mapping Requirements
+
+## Intent Analysis
+
+The owner needs a robot that explores an indoor space and builds a useful 2D map over multiple sessions. It must extend the selected map after restarts and resume after manual charging, even when returned to a different mapped position or heading. During exploration it must avoid sensor-visible temporary obstacles and preserve the room's stable geometry in the saved map. The owner operates, maintains, and commissions the prototype.
+
+The current repository provides manual mapping in simulation and occupancy-map export. This release adds autonomous exploration, recoverable mapping sessions, and the physical software path. All requirements below are Must Have. The early demonstration should show temporary-obstacle avoidance and saved-map cleanliness together, as prioritized in the scope.
+
+## Functional Requirements
+
+| ID | Requirement | Acceptance evidence | Source |
+| --- | --- | --- | --- |
+| FR1 | Autonomously explore reachable unknown indoor space during an operator-started mapping session. Build or extend the selected map without manual steering. When no further exploration is currently available, stop, save progress, report completion, and wait for the operator to start or resume another session. | Start in a world with reachable unknown space. Observe it mapped without manual commands. When the remaining reachable exploration is exhausted, verify stopped motion and a successful save before completion is reported. If the save fails, report the error and remain stopped. | SC-01, SC-06 |
+| FR2 | Provide explicit selection of an existing named map or creation of a new named map. Keep separate maps independent. | Create maps for two distinct places. Resume each explicitly and verify that only the selected map is updated. Try an unknown map name and a duplicate creation name. Report the error without opening a different map or overwriting either save. | SC-02, SC-06, Q1 |
+| FR3 | Persist the mapping state needed to reload and extend the same named map across sessions, days, and restarts. Save the latest progress on a normal pause, stop, or exploration completion. | Restart with the selected map, verify prior coverage remains, and map an additional area. Check each normal save trigger with new progress. If a save or load fails, identify the affected map and failure, preserve the last valid state, and keep autonomous motion stopped. | SC-01, SC-02, Q2, Q3 |
+| FR4 | Avoid sensor-visible people and opaque moving or short-lived obstacles while exploring within the approved envelope. | Introduce a representative obstacle into the route while the robot is moving. Verify no contact in the supported scenario and verify that the robot waits or uses a clear route when the original route is obstructed. | SC-03, C-04–C-06 |
+| FR5 | Preserve fixed structures in the persistent 2D map and clear lasting occupancy caused by passing people or short-lived obstacles after the robot observes the area clear. Make the cleared footprint traversable where surrounding geometry permits. | Establish a baseline with fixed walls, introduce and remove a temporary obstacle, and reobserve its footprint. Verify that the route through the cleared area becomes usable. Save, restart, reload the mapping state, and check that the saved map still shows the footprint as clear and preserves the walls within NFR4. Run this independently of FR4's avoidance check. | SC-04, C-06, Q5–Q6 |
+| FR6 | After the operator pauses or stops before lifting for manual charging and returns the robot to a distinctive mapped area, automatically relocalize on the selected map without an operator-supplied pose. Resume mapping only when the pose is reliable and other motion conditions are satisfied. | Return the robot at a different mapped position or heading. Verify zero motion until localization succeeds within NFR5, then observe resumed mapping. In an ambiguous area, verify zero motion, a reported recovery failure by the deadline, and preservation of the saved map. | SC-05, C-07–C-09, Q4 |
+| FR7 | Stop autonomous motion on lost or stale control or required sensor data. After the data or link recovers, require an explicit operator resume, fresh required data, and valid localization. Unresolved faults and failed map loading or saving keep autonomous motion stopped. The physical stopping behavior on command loss must operate independently of laptop navigation. | Interrupt control and required sensor streams separately. Verify the stopped state and inspect the fault. Restore the streams and verify that recovery alone produces no motion. With an explicit resume and valid inputs, verify resumption. On the physical platform, verify loss-of-command stopping during commissioning. | SC-07, SC-08, Q3, V-01–V-02 |
+| FR8 | Provide session start, map selection, resume, pause, stop, map inspection, and status via existing command-line tools and map visualization. Give the operator enough information to identify the active map and distinguish completion, localization failure, communication or sensor faults, and save or load failures. | Use the documented tools to operate a normal session and reproduce each named outcome. Verify that the status and map output identify the selected map and distinguish completion from faults. | SC-01, SC-05, SC-06, Q1–Q4 |
+| FR9 | Provide robot-side acquisition for all physical modules and sensors, including the LD14, through the ESP32-S3, and forward their data over WiFi to the off-robot laptop for mapping and control. | In integration testing, verify the required data reaches the laptop through the ESP32-S3 and WiFi. Exercise missing and stale inputs under the combined workload and check FR7. Repeat on the actual hardware during commissioning when available. | SC-07, C-01–C-03, V-01–V-02 |
+| FR10 | Deliver a working simulation, software for the listed hardware, and reproducible commissioning instructions. Automatically prepare a versioned software package or bundle. The operator controls installation, launch, firmware flashing, and commissioning. | Reproduce the integrated mapping, persistence, obstacle handling, and recovery scenarios from the instructions. Verify that the packaging workflow produces an identifiable versioned artifact and that the instructions describe the hardware checks still awaiting evidence. | SC-08, C-10, V-03–V-05, team practices |
+
+## Non-Functional Requirements
+
+| ID | Requirement | Acceptance evidence | Source |
+| --- | --- | --- | --- |
+| NFR1 | Support indoor home or laboratory mapping up to 100 m² and a two-hour mapping session on the target laptop. | Exercise a representative indoor layout at the 100 m² boundary and complete the two-hour endurance scenario under the agreed workload. Verify that mapping remains usable and progress is recoverable. Use an endurance scenario with exploration still available and verify save-and-stop on completion separately under FR1. | Intent success metrics, scope acceptance targets, SC-01, SC-08 |
+| NFR2 | Continue extending the same map through three save/restart/resume cycles. | Record the same map identity and cumulative coverage across all three cycles, including newly mapped area after each resume. | Intent success metrics, SC-02 |
+| NFR3 | Limit mapping progress lost after unexpected shutdown to at most 60 seconds under the agreed workload. An interrupted save must leave the previous valid version recoverable. | Interrupt the mapping process before and during a save at representative points in the workload. Reload the last valid version of the selected map and compare its recoverable progress with progress immediately before interruption. Verify a loss of at most 60 seconds and preservation of a valid save. Exercise storage failure separately and verify an error with the last valid version preserved. | Q2, SC-02 |
+| NFR4 | Keep overlapping fixed wall edges within 0.15 m of each other when revisited, including after save and reload. | Compare the same fixed wall edges across overlapping traversals and after reloading the saved state. Apply the 0.15 m tolerance to the repeatable fixed-structure measurement, including in the temporary-obstacle scenario. | Intent success metrics, SC-04 |
+| NFR5 | Bound an automatic relocalization episode to 60 seconds from the start with fresh required data, including internal retries. | Exercise a distinctive recovery that succeeds within the bound and an ambiguous recovery that stays stopped and reports failure by the deadline. Handle sensor loss during the attempt as a fault under FR7. | Q4, SC-05 |
+| NFR6 | Retain TDD, the existing 90% application Python coverage floor with branch measurement enabled, and relevant regression checks. Run automated build and test checks in the planned CI workflow. | Check evidence of test-first work and a passing coverage gate on the existing denominator. Check relevant ROS and simulation integration tests. Verify that CI executes its configured build and test jobs. | Team practices, `ros2_ws/.coveragerc` |
+| NFR7 | Operate the mapping workflow locally on the target laptop and robot. Expose operator-visible session and fault status through the existing tools. | Run the integrated scenarios without external service access while preserving robot-to-laptop WiFi communication. Inspect the operator-visible outcomes under FR8. | SC-06–SC-08, C-11, team practices |
+
+## Constraints
+
+- The README hardware baseline is the ESP32-S3, two encoder motors, 65 mm wheels, MKE-M18, LDROBOT LD14, and MPU6050. The initial off-robot target is the Ubuntu 26.04 x86-64 laptop with a Ryzen 7 8745HS and approximately 22 GiB RAM. Retain the existing ROS 2 Lyrical and Gazebo Jetty baseline. [SC-07, C-01–C-03]
+- Initial physical demonstrations are supervised on a flat, single-level indoor floor. No physical bumpers are currently installed. The simulation's bumper behavior and gate settings are retained. Hardware-specific motion inhibition and stopping require commissioning evidence. [C-04–C-05, team practices, README]
+- The operator pauses or stops before lifting and charges manually. Successful relocalization assumes distinctive structure is visible in the already mapped area. [SC-05, C-07–C-09]
+- Physical validation is pending until the hardware is available. Report simulation and software evidence with its environment and list the physical checks that remain pending. [SC-08, C-10, V-01–V-05]
+
+## Assumptions
+
+- The operating scenario has one operator and one active mapping session at a time. Concurrent robot sessions, remote accounts, and a cloud backend fall outside the confirmed operating model. [C-11, team practices]
+- Repeatable temporary-obstacle scenarios let the robot observe the footprint after the obstacle leaves. An area that has not been reobserved cannot establish the FR5 acceptance outcome. [SC-04, C-06, Q6]
+- ESP32-S3 resource sufficiency, WiFi behavior under load, and physical stopping remain provisional until checked under the combined workload. [V-01–V-02, V-04]
+
+## Out of Scope
+
+Automatic charging or docking, active-motion pickup detection, continuous patrol after exploration completion, a new dedicated dashboard, standalone destination navigation, outdoor or larger environments, and changes caused by objects parked for hours or days. The initial physical demonstration excludes stairs or drop-offs, transparent obstacles, and objects entirely outside sensor coverage. There is no numerical clearing deadline for temporary obstacles. [Approved scope, Q6]
+
+## Open Questions
+
+- Design must choose the mapping and relocalization approach and define how pose confidence is measured without letting ambiguous poses authorize movement.
+- Design and verification must define representative layouts and obstacle fixtures, the map-alignment measurement procedure, the freshness and stop bounds, and the combined workload for measuring endurance and progress loss.
+- Hardware integration and commissioning must establish calibration, transport behavior, and dependable stopping on the actual robot. Delivery planning must choose the bundle format and CI lint and formatting tools. [C-12, V-01–V-05, team practices]
+
+## Sources
+
+- [Approved intent](../../ideation/intent-capture/intent-statement.md) and [approved scope](../../ideation/scope-definition/scope-document.md) supply the release outcomes and targets.
+- [Constraint register](../../ideation/feasibility/constraint-register.md) supplies C-01 through C-12 and V-01 through V-05.
+- [Confirmed requirements answers](requirements-analysis-questions.md) supply Q1 through Q6 and the SLAM Toolbox research.
+- [Business overview](../../../../codekb/auto-mobile-robot/business-overview.md), [architecture](../../../../codekb/auto-mobile-robot/architecture.md), and [code structure](../../../../codekb/auto-mobile-robot/code-structure.md) describe the existing simulation and implementation gaps.
+- [Team practices](../practices-discovery/team-practices.md) and [README.md](../../../../../../../README.md) supply the affirmed verification and delivery practices and project baseline.

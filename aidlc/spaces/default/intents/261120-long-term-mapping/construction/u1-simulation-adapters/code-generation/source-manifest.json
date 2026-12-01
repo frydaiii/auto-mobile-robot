@@ -1,0 +1,46 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-simulation-adapters",
+  "version": 1,
+  "writes": [
+    {
+      "path": "ros2_ws/src/amr_bringup/setup.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_description/urdf/amr.urdf.xacro"
+    },
+    {
+      "path": "ros2_ws/src/amr_simulation/CMakeLists.txt"
+    },
+    {
+      "path": "ros2_ws/src/amr_simulation/src/mode_profile_system.cpp"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/launch/simulation_profiles.launch.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_adapter.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_fixture.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_mode_gate.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_operator.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_simulation_adapter.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_simulation_mode_gate.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_simulation_profile.py"
+    }
+  ]
+}

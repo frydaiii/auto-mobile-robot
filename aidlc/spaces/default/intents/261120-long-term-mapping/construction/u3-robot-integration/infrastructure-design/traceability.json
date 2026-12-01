@@ -1,0 +1,62 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u3-robot-integration",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR1.3",
+    "NFR7.4",
+    "NFR6.1",
+    "NFR7.5"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "Infrastructure Specification / Deployment resource sizing and Monitoring Design / two-hour streaming run"
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "Monitoring Design / startup timeout, freshness, heartbeat, event and watchdog metrics"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "Infrastructure Specification / dedicated local access point and loopback ROS discovery"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Infrastructure Specification / owner-only laptop key storage and controller NVS provisioning"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "Infrastructure Specification / local configuration access boundary and CI/CD Pipeline / replay and reconnect fixtures"
+    },
+    {
+      "id": "NFR1.3",
+      "status": "OK",
+      "target": "Infrastructure Specification / bounded priority queues and C3 datagram size"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "Monitoring Design / watchdog, motion inhibition and reconnect verification"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "CI/CD Pipeline / host and target builds, offline fixtures and application Python coverage"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "Monitoring Design / rotated local diagnostics, log correlation and C6 evidence separation"
+    }
+  ]
+}

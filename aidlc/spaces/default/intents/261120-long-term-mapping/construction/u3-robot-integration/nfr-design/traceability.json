@@ -1,0 +1,26 @@
+{
+  "stage": "nfr-design",
+  "unit": "u3-robot-integration",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR1.3",
+    "NFR6.1",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5"
+  ],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "Static ESP32-S3 ring buffers (<= 64 KiB SRAM, zero heap alloc) and non-blocking laptop UDP loop (performance-design.md)" },
+    { "id": "NFR1.2", "status": "OK", "target": "Per-stream freshness bounds, hello RTT clock calibration, 2.0 s window with 500 ms renewal lead, 250 ms watchdog + <= 100 ms cutoff (performance-design.md)" },
+    { "id": "NFR1.3", "status": "OK", "target": "Strict-priority 16-frame control queue, drop-oldest 32/64-frame telemetry queues, <= 2-datagram LD14 reassembly (scalability-design.md)" },
+    { "id": "NFR6.1", "status": "OK", "target": "TDD pytest (>= 90% branch+line coverage) plus host-compiled C++17 RobotControllerCore unit tests (reliability-design.md)" },
+    { "id": "NFR7.1", "status": "OK", "target": "Local WiFi LAN UDP + loopback ROS 2 with zero external endpoints (security-design.md)" },
+    { "id": "NFR7.2", "status": "OK", "target": "3-way mutual HMAC-SHA256 hello handshake + big-endian K_sess per-message MAC on all C3 frames (security-design.md)" },
+    { "id": "NFR7.3", "status": "OK", "target": "Per-window monotonic drive sequence, controller-local expiresAt, and 0600/0700 PSK + NVS provisioning (security-design.md)" },
+    { "id": "NFR7.4", "status": "OK", "target": "Fail-safe stopped boot, UDP ack/retry for drivePermission and stop, 3-heartbeat link-drop threshold, exponential backoff, and persistent gateEpoch latch (reliability-design.md)" },
+    { "id": "NFR7.5", "status": "OK", "target": "Rotated 10 MiB x 3 diagnostic logs, <= 1/s error rate-limit, full epoch/session/fault correlation, and C6 software-vs-physical evidence separation (observability-design.md)" }
+  ]
+}

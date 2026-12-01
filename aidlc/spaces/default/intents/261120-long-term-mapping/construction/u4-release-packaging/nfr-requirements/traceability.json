@@ -1,0 +1,50 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u4-release-packaging",
+  "upstream_ids": [
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR6",
+    "NFR7"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1",
+      "status": "N/A",
+      "target": "Runtime workload belongs to U2. U4 validates C5 evidence under NFR6.1."
+    },
+    {
+      "id": "NFR2",
+      "status": "N/A",
+      "target": "Restart continuity belongs to U2. U4 validates C5 evidence under NFR6.1."
+    },
+    {
+      "id": "NFR3",
+      "status": "N/A",
+      "target": "Crash recovery belongs to U2. U4 validates C5 evidence under NFR6.1."
+    },
+    {
+      "id": "NFR4",
+      "status": "N/A",
+      "target": "Fixed-wall accuracy belongs to U2. U4 validates C5 evidence under NFR6.1."
+    },
+    {
+      "id": "NFR5",
+      "status": "N/A",
+      "target": "Relocalization belongs to U2. U4 validates C5 evidence under NFR6.1."
+    },
+    {
+      "id": "NFR6",
+      "status": "OK",
+      "target": "NFR6.1, NFR6.2"
+    },
+    {
+      "id": "NFR7",
+      "status": "OK",
+      "target": "NFR7.1, NFR7.2, NFR7.3"
+    }
+  ]
+}

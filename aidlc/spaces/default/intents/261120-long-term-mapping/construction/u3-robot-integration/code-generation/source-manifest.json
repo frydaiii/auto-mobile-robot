@@ -1,0 +1,115 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-robot-integration",
+  "version": 1,
+  "writes": [
+    {
+      "path": "firmware/esp32_robot_controller/C3-WIRE.md"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/CMakeLists.txt"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/COMMISSIONING.md"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/core/acquisition.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/core/codec.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/core/controller.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/core/endpoint.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/core/handshake.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/core/motor_protocol.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/host/CMakeLists.txt"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/host/robot_fixture.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/host/test_acquisition.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/host/test_codec.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/host/test_controller.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/host/wire_vector.txt"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/CMakeLists.txt"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/Kconfig.projbuild"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/local_link.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/local_link.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/main.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/peripherals.cpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/main/peripherals.hpp"
+    },
+    {
+      "path": "firmware/esp32_robot_controller/sdkconfig.defaults"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/commissioning_evidence.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/physical_link.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/config/physical_mapping.template.yaml"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/launch/physical_mapping.launch.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/setup.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_u3_commissioning_evidence.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_u3_physical_adapter.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_u3_physical_integration.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_u3_physical_link.py"
+    },
+    {
+      "path": "ros2_ws/src/amr_bringup/test/test_u3_physical_profile.py"
+    }
+  ]
+}

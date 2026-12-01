@@ -1,0 +1,9 @@
+# Copy locally and set both addresses and the interface on the dedicated Wi-Fi LAN.
+physical_mapping:
+  interface: ""
+  local_address: ""
+  controller_address: ""
+  prefix_length: 24
+  local_port: 31415
+  controller_port: 31414
+  identity: laptop

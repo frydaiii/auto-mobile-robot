@@ -1,0 +1,34 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-release-packaging",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".github/workflows/amr-release.yml"
+    },
+    {
+      "path": "docs/release-packaging.md"
+    },
+    {
+      "path": "scripts/amr_release.py"
+    },
+    {
+      "path": "scripts/amr_release_checks.sh"
+    },
+    {
+      "path": "scripts/release_archive.py"
+    },
+    {
+      "path": "scripts/release_evidence.py"
+    },
+    {
+      "path": "tests/test_release_archive.py"
+    },
+    {
+      "path": "tests/test_release_cli.py"
+    },
+    {
+      "path": "tests/test_release_evidence.py"
+    }
+  ]
+}

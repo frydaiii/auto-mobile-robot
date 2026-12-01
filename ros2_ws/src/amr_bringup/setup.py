@@ -15,5 +15,10 @@ setup(
     entry_points={'console_scripts': [
         'command_gate = amr_bringup.command_gate_node:main',
         'hardware_feedback = amr_bringup.hardware_feedback_node:main',
+        'simulation_profile = amr_bringup.simulation_profile_node:main',
+        'simulation_operator = amr_bringup.simulation_operator:main',
+        'laptop_mapping = amr_bringup.laptop_mapping_node:main',
+        'physical_mapping = amr_bringup.physical_mapping_node:main',
+        'laptop_mapping_operator = amr_bringup.laptop_mapping_operator:main',
     ]},
 )

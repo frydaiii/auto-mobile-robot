@@ -1,0 +1,50 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u1-simulation-adapters",
+  "upstream_ids": [
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR7.4",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR6.1"
+  ],
+  "coverage": [
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "Local owner-only runtime socket, peer identity validation and private coordinator channel"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Target-laptop monotonic stationary-confirmation timing evidence"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "N/A",
+      "target": "Resume and restart state transitions are application behavior. Verify in the shared fixture and ROS boundary suite."
+    },
+    {
+      "id": "NFR7.4",
+      "status": "N/A",
+      "target": "Sensor validation and status are application behavior. Verify in the fixture and ROS boundary suite."
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "Isolated target-laptop simulation run measuring stopped output and receiver expiry"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "N/A",
+      "target": "Fault retention and reconnect are application behavior. Verify in the shared fixture."
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "Repository build, regression and branch-coverage checks plus recorded target-laptop evidence"
+    }
+  ]
+}

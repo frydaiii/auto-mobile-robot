@@ -92,6 +92,16 @@ release the driving key after a collision. The gate publishes zero after 0.5 sec
 command, checked every 20 ms using a steady clock even when simulation is paused.
 This is a simulation command-loss guard, not hardware emergency stopping.
 
+**Current physical hardware — no bumpers installed:** the owner confirmed that
+the robot has no physical bumper switches or bumper assembly for now. The
+three bumper zones above are simulated. BOM items 26–27 are planned Stage 4
+hardware, not installed equipment. The current simulation configuration sets
+`require_bumpers: true`; using that setting on hardware without fresh bumper
+publishers will block motion. A hardware-specific motion-gate configuration
+and stopping behavior must account for the sensors actually installed during
+later hardware bring-up. This note records hardware availability; it does not
+change the current gate settings or establish physical collision detection.
+
 The robot starts at world (-2, -2), heading +X. Follow the clear perimeter
 counterclockwise through approximately (2, -2), (2, 2), (-2, 2), and back to
 (-2, -2); pause at corners and revisit obstacles from multiple angles. Compare
@@ -231,7 +241,7 @@ The first milestone is a dependable drive and power platform with useful fault t
 | Subsystem | Current choice | Qualification still required |
 | --- | --- | --- |
 | Controller | ESP32-S3, already owned | Exact development-board pinout and power arrangement |
-| Higher-level autonomy | Laptop for initial development | Communication protocol and loss-of-link behavior |
+| Higher-level autonomy | External target laptop: Ubuntu 26.04 x86-64, AMD Ryzen 7 8745HS, approximately 22 GiB RAM | Runtime performance and WiFi communication, including loss-of-link behavior |
 | Drive | Two GA25-370 brushed DC motors, 12V, approximately 60RPM, A/B encoders | Actual stall current, encoder signals, cables, and mechanical fit |
 | Motor driver | One MKE-M18, two channels, I²C | Combined motor load, thermal behavior, and command-timeout stopping |
 | Mechanics | Two 65mm drive wheels, shaft adapters, GA25 brackets, 25mm caster | Chassis layout, mounting heights, bumper travel, and fabrication quotes |
@@ -239,17 +249,23 @@ The first milestone is a dependable drive and power platform with useful fault t
 | Logic power | XL4015 buck, adjusted to 5V | Output stability and ESP32 board power connection |
 | Feedback | Two INA240A1 modules, INA226, MPU6050, two VL53L0X sensors, three bumper switches | Shunts, signal levels, calibration, addresses, and mounting |
 | Charging station | Undecided | Dock guidance, contacts, alignment, charge detection, and electrical integration |
-| Mapping | LDROBOT LD14 360° scanning LiDAR | Confirm USB adapter, mounting position, and ROS 2 scan data |
+| Mapping | LDROBOT LD14 360° scanning LiDAR, acquired through ESP32-S3 | Confirm sensor interface, mounting position, and scan delivery over WiFi to ROS 2 |
 
 **Recorded selection changes:** MKE-M18 replaces XY-160D at BOM ID 10. MPU6050 GY-521 replaces ICM-42688 at BOM ID 17; the BOM takes precedence over the older IMU reference in the brief.
+
+### Confirmed target laptop and communication
+
+The current development machine is the initial target laptop: **Ubuntu 26.04 x86-64, AMD Ryzen 7 8745HS, and approximately 22 GiB of RAM**. Retain the existing ROS 2 Lyrical and Gazebo Jetty platform baseline. These specifications identify the target; they are not measured mapping-performance results or minimum system requirements.
+
+The laptop remains **off the robot**. The **ESP32-S3 handles every module and sensor first**, including the LD14, then sends the information to the laptop over **WiFi** for further processing. The robot's runtime sensor path is sensors → ESP32-S3 → WiFi → laptop. Sensor acquisition, wireless delivery, and communication-loss behavior still need implementation and validation; this paragraph records the selected arrangement rather than an already working hardware interface.
 
 ## Hardware by stage
 
 ### Stage 1 — Drive manually and draw a map
 
-Use the ESP32-S3, two 12V 60RPM encoder motors, MKE-M18, chassis, wheels, caster, protected power system, and laptop. Add one LDROBOT LD14 with its four-pin cable and compatible USB adapter. The GY-521 is optional for the first map. The [motor selected for this build](https://www.thegioiic.com/ga25-370-dong-co-giam-toc-co-encoder-12vdc-60rpm-truc-4mm) is the GA25-370 with a 4mm shaft. BOM ID 2 retains the earlier alternative supplier quote for budgeting.
+Use the ESP32-S3, two 12V 60RPM encoder motors, MKE-M18, chassis, wheels, caster, protected power system, and external laptop. Add one LDROBOT LD14 with its four-pin cable and a verified interface to the ESP32-S3; a compatible USB adapter can be used for direct laptop bench checks. The GY-521 is optional for the first map. The [motor selected for this build](https://www.thegioiic.com/ga25-370-dong-co-giam-toc-co-encoder-12vdc-60rpm-truc-4mm) is the GA25-370 with a 4mm shaft. BOM ID 2 retains the earlier alternative supplier quote for budgeting.
 
-Adapt the [Linorobot2 base firmware](https://github.com/linorobot/linorobot2_hardware) to send timed wheel commands through the MKE-M18. Verify encoder direction, counts per wheel revolution, and stopping on lost commands. Run the [LD14 ROS 2 driver](https://github.com/ldrobotSensorTeam/ldlidar_ros2) and SLAM Toolbox on the laptop. Drive a loop and check that the walls align on the saved map.
+Adapt the [Linorobot2 base firmware](https://github.com/linorobot/linorobot2_hardware) to send timed wheel commands through the MKE-M18. Verify encoder direction, counts per wheel revolution, and stopping on lost commands. Run mapping on the external laptop using sensor data acquired by the ESP32-S3 and forwarded over WiFi. The [LD14 ROS 2 driver](https://github.com/ldrobotSensorTeam/ldlidar_ros2) remains an integration reference; the selected ESP32-S3-to-laptop sensor interface still needs implementation and validation. Drive a loop and check that the walls align on the saved map.
 
 ### Stage 2 — Navigate on the saved map
 
@@ -275,8 +291,8 @@ The buzzer and LED (IDs 29–30) are optional local fault indicators.
 
 The intended split is:
 
-- **ESP32-S3:** motor commands, encoder acquisition, sensor acquisition, local stop behavior, and fault reporting.
-- **Laptop:** initial navigation, docking decisions, recovery coordination, and logging.
+- **ESP32-S3:** motor commands, encoder acquisition, acquisition of all module and sensor data including LD14 scans, forwarding information over WiFi, local stop behavior, and fault reporting.
+- **Laptop:** external target computer receiving information over WiFi for mapping, navigation, recovery coordination, and logging. Docking decisions belong to the future docking workstream.
 - **Power hardware:** battery protection, fusing, motor-power disconnection, and regulated logic power.
 
 This is a target architecture, not an implemented interface. Motor stopping on lost commands must be demonstrated independently of laptop navigation. The driver's own behavior when ESP32 communication fails also needs verification.
@@ -424,7 +440,7 @@ These are planned checks, not completed results. Numerical limits and pass crite
 | Motor-current measurement circuit | Available modules, confirmed shunts, reference voltage, and ADC range |
 | Chassis and bumper | Measured parts, drawings, material selection, and quotes |
 | Dock hardware and charging integration | Guidance method, contact design, alignment strategy, and charge confirmation |
-| LD14 integration | Verify the cable and USB adapter, scan orientation, and saved-map alignment |
+| LD14 integration | Verify acquisition through ESP32-S3, WiFi scan delivery, scan orientation, and saved-map alignment; USB adapter is for optional bench checks |
 | Firmware and simulation stack | Interfaces and implementation choices; not specified in this hardware brief |
 
 No build, flashing, or simulation commands are defined by the supplied brief. Add reproducible setup instructions when those implementations exist.

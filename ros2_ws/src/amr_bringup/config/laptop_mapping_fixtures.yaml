@@ -1,0 +1,24 @@
+fixture_version: "1.0.0"
+robot_footprint_radius_m: 0.16
+uncertainty_budget_m: 0.03
+frozen_limits:
+  translation_error_max_m: 0.10
+  heading_error_max_deg: 5.0
+  recovery_deadline_sec: 60.0
+  fixed_wall_tolerance_m: 0.15
+  progress_loss_bound_sec: 60.0
+scenarios:
+  open_distinctive:
+    minimum_clearance_m: 0.40
+    ground_truth_pose: {x: 0.50, y: 0.50, yaw: 0.25}
+  tight_clearance_distinctive:
+    minimum_clearance_m: 0.25
+    ground_truth_pose: {x: 0.35, y: 0.28, yaw: -0.40}
+  ambiguous_symmetric:
+    minimum_clearance_m: 0.40
+    ground_truth_pose: {x: 0.50, y: 0.50, yaw: 0.0}
+  endurance_target_laptop:
+    area_m2: 100.0
+    duration_sec: 7200
+    status: pending-target-laptop-run
+    release_blocking: true

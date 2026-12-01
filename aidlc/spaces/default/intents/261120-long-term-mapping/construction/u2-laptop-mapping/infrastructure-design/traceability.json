@@ -1,0 +1,116 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u2-laptop-mapping",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR4.1",
+    "NFR5.1",
+    "NFR5.2",
+    "NFR7.1",
+    "NFR7.4",
+    "NFR7.2",
+    "NFR7.3",
+    "NFR6.1",
+    "NFR1.3",
+    "NFR2.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR5.3",
+    "NFR7.5",
+    "NFR7.6",
+    "NFR7.7"
+  ],
+  "coverage": [
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "laptop endurance environment and C5 evidence"
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "private IPC and response lag"
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "wall baseline and obstacle fixture"
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "distinctive and ambiguous fixtures"
+    },
+    {
+      "id": "NFR5.2",
+      "status": "OK",
+      "target": "independent reference and limited-clearance world"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "private local boundaries"
+    },
+    {
+      "id": "NFR7.4",
+      "status": "OK",
+      "target": "private service root, validated launch and boundary validation"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "generation-ordered cancellation, charging opt-in and gate admission tests"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "independent inhibition and explicit resume race fixtures"
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "approved checks and coverage"
+    },
+    {
+      "id": "NFR1.3",
+      "status": "OK",
+      "target": "isolated runtime and sizing"
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "per-map immutable store"
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "durable staged and committed generations"
+    },
+    {
+      "id": "NFR3.2",
+      "status": "OK",
+      "target": "lag metrics and isolated writer"
+    },
+    {
+      "id": "NFR5.3",
+      "status": "OK",
+      "target": "qualified return-evidence source and charging opt-in"
+    },
+    {
+      "id": "NFR7.5",
+      "status": "OK",
+      "target": "timed gate evidence"
+    },
+    {
+      "id": "NFR7.6",
+      "status": "OK",
+      "target": "revisioned operator snapshot"
+    },
+    {
+      "id": "NFR7.7",
+      "status": "OK",
+      "target": "bounded local diagnostic history"
+    }
+  ]
+}

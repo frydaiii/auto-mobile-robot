@@ -1,0 +1,23 @@
+laptop_mapping:
+  profile:
+    default_profile_id: simulation
+    robot_interface_version: "1.0.0"
+    operator_contract_version: "1.1.0"
+  checkpoint:
+    capture_cadence_sec: 20.0
+    publication_target_sec: 20.0
+    progress_admission_cutoff_sec: 45.0
+    progress_loss_bound_sec: 60.0
+  recovery:
+    deadline_sec: 60.0
+    required_consecutive_scans: 3
+    min_inlier_fraction: 0.80
+    min_competitor_margin: 0.10
+    min_nonparallel_wall_segments: 2
+    frozen_translation_tolerance_m: 0.10
+    frozen_heading_tolerance_deg: 5.0
+  support:
+    max_age_sec: 0.25
+    renewal_cadence_sec: 0.10
+  map_acceptance:
+    fixed_wall_tolerance_m: 0.15

@@ -1,0 +1,28 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-laptop-mapping",
+  "version": 1,
+  "writes": [
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_models.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_store.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_backend.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_planner.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_recovery.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_operator.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_mode_gate.py" },
+    { "path": "ros2_ws/src/amr_bringup/launch/laptop_mapping.launch.py" },
+    { "path": "ros2_ws/src/amr_bringup/config/laptop_mapping.yaml" },
+    { "path": "ros2_ws/src/amr_bringup/config/laptop_mapping_fixtures.yaml" },
+    { "path": "ros2_ws/src/amr_bringup/setup.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_simulation_mode_gate.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_models.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_store.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_backend.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_session.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_profile.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_integration.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_live_acceptance.py" }
+  ]
+}

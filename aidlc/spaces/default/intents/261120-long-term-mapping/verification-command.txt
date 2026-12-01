@@ -1,0 +1,1 @@
+bash -ec 'python3 -m unittest discover -s tests; source /opt/ros/lyrical/setup.bash; cd ros2_ws; export ROS_DOMAIN_ID=87; colcon build --symlink-install; source install/setup.bash; colcon test --python-testing pytest; colcon test-result --verbose; python3 -m coverage run -m pytest src/amr_bringup/test; python3 -m coverage report'

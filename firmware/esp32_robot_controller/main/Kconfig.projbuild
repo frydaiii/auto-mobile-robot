@@ -1,0 +1,103 @@
+menu "AMR robot hardware"
+config AMR_I2C_SDA
+    int "I2C data GPIO"
+    range -1 48
+    default -1
+
+config AMR_I2C_SCL
+    int "I2C clock GPIO"
+    range -1 48
+    default -1
+
+config AMR_LIDAR_RX
+    int "LD14 UART receive GPIO"
+    range -1 48
+    default -1
+
+config AMR_LEFT_A
+    int "Left encoder phase A GPIO"
+    range -1 48
+    default -1
+
+config AMR_LEFT_B
+    int "Left encoder phase B GPIO"
+    range -1 48
+    default -1
+
+config AMR_RIGHT_A
+    int "Right encoder phase A GPIO"
+    range -1 48
+    default -1
+
+config AMR_RIGHT_B
+    int "Right encoder phase B GPIO"
+    range -1 48
+    default -1
+
+config AMR_LEFT_COUNTS
+    int "Calibrated left quadrature counts per wheel turn"
+    range 0 100000
+    default 0
+
+config AMR_RIGHT_COUNTS
+    int "Calibrated right quadrature counts per wheel turn"
+    range 0 100000
+    default 0
+
+config AMR_LEFT_REVERSED
+    bool "Reverse left encoder sign"
+    default n
+
+config AMR_RIGHT_REVERSED
+    bool "Reverse right encoder sign"
+    default n
+
+config AMR_LEFT_MOTOR_REVERSED
+    bool "Reverse left motor sign"
+    default n
+
+config AMR_RIGHT_MOTOR_REVERSED
+    bool "Reverse right motor sign"
+    default n
+
+config AMR_WHEEL_BASE_MM
+    int "Measured wheel base in mm"
+    range 0 1000
+    default 0
+
+config AMR_LINEAR_LIMIT_MM_S
+    int "Calibrated maximum wheel speed in mm/s"
+    range 0 1000
+    default 0
+
+config AMR_MAX_DUTY
+    int "Calibrated upper motor duty (0 disables motion)"
+    range 0 255
+    default 0
+
+config AMR_LIDAR_OFFSET_BINS
+    int "Calibrated LD14 yaw offset in whole degrees"
+    range -359 359
+    default 0
+
+config AMR_MOTOR_I2C
+    hex "MKE-M18 I2C address"
+    range 0x08 0x77
+    default 0x40
+
+config AMR_IMU_I2C
+    hex "MPU6050 I2C address"
+    range 0x08 0x77
+    default 0x68
+
+config AMR_C3_PORT
+    int "Robot-side C3 UDP port"
+    range 1024 65535
+    default 31414
+
+config AMR_C3_PEER_PORT
+    int "Laptop-side C3 UDP port"
+    range 1024 65535
+    default 31415
+
+endmenu

@@ -1,0 +1,38 @@
+{
+  "stage": "nfr-design",
+  "unit": "u4-release-packaging",
+  "upstream_ids": [
+    "NFR6.1",
+    "NFR6.2",
+    "NFR7.1",
+    "NFR7.2",
+    "NFR7.3"
+  ],
+  "coverage": [
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "Fail-closed release-input and evidence validation"
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "Shared CI validation entry point and coverage gate"
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "One archive, manifest and artifact digests, contained links, clean extraction"
+    },
+    {
+      "id": "NFR7.2",
+      "status": "OK",
+      "target": "Allowlisted staging and operator-controlled commissioning"
+    },
+    {
+      "id": "NFR7.3",
+      "status": "OK",
+      "target": "Profile-specific evidence and local-operation check"
+    }
+  ]
+}

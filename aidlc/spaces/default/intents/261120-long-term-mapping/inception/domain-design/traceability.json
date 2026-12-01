@@ -1,0 +1,79 @@
+{
+  "stage": "domain-design",
+  "upstream_ids": [
+    "US3.1",
+    "US3.2",
+    "US1.1",
+    "US1.2",
+    "US1.3",
+    "US2.1",
+    "US2.2",
+    "US4.1",
+    "US4.2",
+    "US5.1",
+    "US5.2",
+    "US5.3"
+  ],
+  "coverage": [
+    {
+      "id": "US3.1",
+      "status": "OK",
+      "target": "ExplorationPlanner, MotionGate"
+    },
+    {
+      "id": "US3.2",
+      "status": "OK",
+      "target": "MappingEngine, ExplorationPlanner, MapStore"
+    },
+    {
+      "id": "US1.1",
+      "status": "OK",
+      "target": "OperatorTools, SessionCoordinator, MapStore"
+    },
+    {
+      "id": "US1.2",
+      "status": "OK",
+      "target": "SessionCoordinator, ExplorationPlanner, MotionGate, MappingEngine"
+    },
+    {
+      "id": "US1.3",
+      "status": "OK",
+      "target": "SessionCoordinator, MapStore, OperatorTools"
+    },
+    {
+      "id": "US2.1",
+      "status": "OK",
+      "target": "MapStore, MappingEngine, SessionCoordinator"
+    },
+    {
+      "id": "US2.2",
+      "status": "OK",
+      "target": "MapStore, SessionCoordinator"
+    },
+    {
+      "id": "US4.1",
+      "status": "OK",
+      "target": "RecoveryController, SessionCoordinator, MappingEngine, MotionGate"
+    },
+    {
+      "id": "US4.2",
+      "status": "OK",
+      "target": "SessionCoordinator, MotionGate, RobotInterface, OperatorTools"
+    },
+    {
+      "id": "US5.1",
+      "status": "OK",
+      "target": "RobotController, RobotInterface, MotionGate"
+    },
+    {
+      "id": "US5.2",
+      "status": "OK",
+      "target": "ReleaseVerification"
+    },
+    {
+      "id": "US5.3",
+      "status": "OK",
+      "target": "ReleaseVerification"
+    }
+  ]
+}

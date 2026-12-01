@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+set(IDF_TARGET esp32s3)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(amr_robot_controller)
+if(NOT "${IDF_VER}" MATCHES "^v6\\.1\\.1$")
+    message(FATAL_ERROR "Build this firmware with the ESP-IDF v6.1.1 release tag")
+endif()

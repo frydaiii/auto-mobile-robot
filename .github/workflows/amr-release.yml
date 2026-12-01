@@ -1,0 +1,187 @@
+name: AMR release verification
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Candidate version in major.minor.patch format
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install lint and formatting tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck clang-format python3-pip
+          python3 -m pip install --break-system-packages ruff
+      - name: Enforce LF line endings and shebangs on shell scripts
+        run: |
+          python3 -c '
+          from pathlib import Path
+          import sys
+          errors = []
+          for path in sorted(Path("scripts").glob("*.sh")):
+              data = path.read_bytes()
+              if b"\r\n" in data:
+                  errors.append(f"{path}: contains CRLF line endings")
+              if not data.startswith(b"#!/"):
+                  errors.append(f"{path}: missing shebang on line 1")
+          if errors:
+              sys.exit("\n".join(errors))
+          '
+      - name: Run ShellCheck
+        run: shellcheck scripts/*.sh
+      - name: Run Ruff lint and format checks
+        run: |
+          ruff check scripts tests ros2_ws/src/amr_bringup
+          ruff format --check scripts tests ros2_ws/src/amr_bringup
+      - name: Run clang-format check on C++ sources
+        run: |
+          find ros2_ws/src/amr_simulation/src firmware/esp32_robot_controller \
+            -path '*/build/*' -prune -o \
+            -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.cc' -o -name '*.h' \) -print0 \
+            | xargs -0 -r clang-format --dry-run --Werror
+
+  quick:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: bash scripts/amr_release_checks.sh install-ros
+      - run: bash scripts/amr_release_checks.sh quick
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: reports-quick-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-quick/reports
+          if-no-files-found: warn
+
+  authorize:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a protected default-branch candidate
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CANDIDATE_VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" && "$GITHUB_REF_PROTECTED" == true ]]
+          [[ "$CANDIDATE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+
+  c4:
+    needs: [lint, quick, authorize]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: bash scripts/amr_release_checks.sh install-ros
+      - run: bash scripts/amr_release_checks.sh c4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: reports-c4-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c4/reports
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: c4-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c4/C4.json
+          if-no-files-found: error
+
+  # Prerequisite (R-04 / Q2 A): move release qualification to a private repository
+  # or a GitHub Organization with a workflow-restricted runner group before
+  # registering a self-hosted `amr-qualification` runner.
+  c5:
+    needs: [lint, quick, authorize]
+    environment: amr-release-qualification
+    runs-on: [self-hosted, linux, x64, amr-qualification]
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: bash scripts/amr_release_checks.sh c5
+        timeout-minutes: 150
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: reports-c5-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c5/reports
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: c5-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c5/C5.json
+          if-no-files-found: error
+
+  c6:
+    needs: [lint, quick, authorize]
+    environment: amr-release-qualification
+    runs-on: [self-hosted, linux, x64, amr-qualification]
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: bash scripts/amr_release_checks.sh c6
+        timeout-minutes: 150
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: reports-c6-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c6/reports
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: c6-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c6/C6.json
+            ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c6/amr_robot_controller.bin
+            ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c6/bootloader.bin
+            ${{ runner.temp }}/amr-${{ github.run_id }}-${{ github.run_attempt }}-c6/partition-table.bin
+
+  package:
+    needs: [c4, c5, c6]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: bash scripts/amr_release_checks.sh install-ros
+      - name: Stage and verify combined candidate
+        env:
+          CANDIDATE_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m scripts.amr_release build \
+              --output "$RUNNER_TEMP/amr-release" --version "$CANDIDATE_VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: amr-${{ inputs.version }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amr-release/amr-${{ inputs.version }}/
+          if-no-files-found: error
