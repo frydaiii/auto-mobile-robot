@@ -76,6 +76,11 @@ def launch_setup(context):
                 executable='rviz2',
                 arguments=['-d', str(bringup_share / 'config' / 'mapping.rviz')],
                 parameters=[{'use_sim_time': True}],
+                additional_env={
+                    'QT_QPA_PLATFORM': os.environ.get('QT_QPA_PLATFORM', 'xcb'),
+                    'QT_ENABLE_HIGHDPI_SCALING': os.environ.get('QT_ENABLE_HIGHDPI_SCALING', '0'),
+                    'LIBGL_ALWAYS_SOFTWARE': os.environ.get('LIBGL_ALWAYS_SOFTWARE', '1'),
+                },
                 output='screen',
             )
         )

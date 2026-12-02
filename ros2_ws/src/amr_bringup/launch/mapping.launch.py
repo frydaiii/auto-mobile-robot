@@ -1,4 +1,5 @@
 """Launch a self-contained manual driving and mapping simulation."""
+import os
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory, get_package_prefix
@@ -54,6 +55,11 @@ def launch_setup(context):
         Node(package='rviz2', executable='rviz2',
              arguments=['-d', str(bringup / 'config/mapping.rviz')],
              parameters=[{'use_sim_time': True}],
+             additional_env={
+                 'QT_QPA_PLATFORM': os.environ.get('QT_QPA_PLATFORM', 'xcb'),
+                 'QT_ENABLE_HIGHDPI_SCALING': os.environ.get('QT_ENABLE_HIGHDPI_SCALING', '0'),
+                 'LIBGL_ALWAYS_SOFTWARE': os.environ.get('LIBGL_ALWAYS_SOFTWARE', '1'),
+             },
              condition=IfCondition(LaunchConfiguration('rviz'))),
     ]
 

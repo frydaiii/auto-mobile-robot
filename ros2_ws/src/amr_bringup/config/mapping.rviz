@@ -27,6 +27,7 @@ Visualization Manager:
     - Class: rviz_default_plugins/Map
       Name: Map
       Enabled: true
+      Draw Behind: true
       Topic:
         Value: /map
         Durability Policy: Transient Local

@@ -253,3 +253,69 @@ def test_backend_ingests_ros_occupancy_map_snapshot_and_rejects_mismatched_map()
 
     with pytest.raises(ValueError):
         backend.ingest_ros_map(map_id='other-map', grid=ros_grid, pose=pose, observed_at_ns=6_000)
+
+
+def test_planner_routes_around_central_obstacle_instead_of_driving_straight_into_it():
+    from amr_bringup.laptop_mapping_models import OccupancyGrid, PoseEstimate
+    from amr_bringup.laptop_mapping_planner import ExplorationPlanner
+
+    # 20x20 grid (2.0m x 2.0m, res 0.1m): central block directly between robot (x=0.35, y=1.05)
+    # and unknown frontier strip on the far right (x >= 1.7m).
+    w, h = 20, 20
+    cells = [0] * (w * h)
+    for y in range(h):
+        for x in range(w):
+            if x == 0 or x == w - 1 or y == 0 or y == h - 1:
+                cells[y * w + x] = 100
+            elif 8 <= x <= 11 and 7 <= y <= 12:
+                cells[y * w + x] = 100
+            elif x >= 17 and 2 <= y <= 17:
+                cells[y * w + x] = -1
+    grid = OccupancyGrid('map-obs', 'map', w, h, 0.1, (0.0, 0.0), tuple(cells))
+    # Robot sits directly west of the block facing +x (straight at the block).
+    pose = PoseEstimate('map', 0.45, 1.05, 0.0, True, 1_000)
+    planner = ExplorationPlanner()
+
+    decision = planner.propose(grid, pose, live_obstacles=set())
+    assert decision.status == 'exploring'
+    # Must turn away from +x to detour around the block rather than driving straight into it.
+    assert abs(decision.angular_radps) > 0.1
+
+
+def test_planner_escapes_from_live_obstacle_margin_and_waits_when_trapped():
+    from amr_bringup.laptop_mapping_models import OccupancyGrid, PoseEstimate
+    from amr_bringup.laptop_mapping_planner import ExplorationPlanner
+
+    w, h = 16, 16
+    cells = [0] * (w * h)
+    for y in range(h):
+        for x in range(w):
+            if x == 0 or x == w - 1 or y == 0 or y == h - 1:
+                cells[y * w + x] = 100
+            elif x == 13 and 4 <= y <= 11:
+                cells[y * w + x] = -1
+    grid = OccupancyGrid('map-esc', 'map', w, h, 0.1, (0.0, 0.0), tuple(cells))
+    # Robot at (0.75, 0.75) -> cell (7, 7) facing west (-x) toward an obstacle halo covering x <= 7.
+    # Safe open space is behind the robot (+x, x >= 9).
+    pose = PoseEstimate('map', 0.75, 0.75, 3.14159, True, 1_000)
+    live_obs = {(x, y) for x in range(5, 8) for y in range(5, 10)}
+    planner = ExplorationPlanner()
+
+    escape = planner.propose(grid, pose, live_obstacles=live_obs)
+    assert escape.status == 'exploring'
+    assert escape.linear_mps < 0.0
+
+    # If the robot is completely walled in on its cell inside live_obstacles, it stays waiting.
+    trapped_cells = [100] * 9
+    trapped_cells[4] = 0
+    trapped_grid = OccupancyGrid('map-trap', 'map', 3, 3, 0.1, (0.0, 0.0), tuple(trapped_cells))
+    trapped_pose = PoseEstimate('map', 0.15, 0.15, 0.0, True, 2_000)
+    trapped = planner.propose(trapped_grid, trapped_pose, live_obstacles={(1, 1)})
+    assert trapped.status == 'waiting'
+    assert trapped.linear_mps == 0.0
+    assert trapped.angular_radps == 0.0
+
+    # Out-of-bounds pose returns waiting.
+    oob = planner.propose(grid, PoseEstimate('map', -1.0, -1.0, 0.0, True, 3_000), live_obstacles=set())
+    assert oob.status == 'waiting'
+
