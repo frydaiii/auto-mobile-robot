@@ -21,3 +21,12 @@ laptop_mapping:
     renewal_cadence_sec: 0.10
   map_acceptance:
     fixed_wall_tolerance_m: 0.15
+  planner:
+    backend: nav2_navfn
+    planner_id: GridBased
+    action_name: /compute_path_to_pose
+    use_astar: true
+    replan_interval_sec: 0.5
+    timeout_sec: 0.15
+    waypoint_lookahead_m: 0.35
+    fallback_to_bfs: true

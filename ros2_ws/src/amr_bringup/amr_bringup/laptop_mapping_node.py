@@ -21,6 +21,7 @@ from .laptop_mapping_planner import ExplorationPlanner, ExplorationProposal
 from .laptop_mapping_recovery import RecoveryController, match_scan_to_map
 from .laptop_mapping_session import SessionCoordinator
 from .laptop_mapping_store import MapStore
+from .nav2_planner_client import GlobalPathPlanner, Nav2PlannerClient
 from .simulation_adapter import Imu, Lidar, Observation, RobotObservations, WheelFeedback
 from .simulation_mode_gate import FaultEvent, GateState, SimulationModeGate
 from .simulation_profile_node import OperatorRequests, PACKET_MAX
@@ -269,6 +270,10 @@ class RosSlamBridge:
                 obs_qos,
             )
 
+    @property
+    def node(self):
+        return self._node
+
     def _on_map(self, msg) -> None:
         self._latest_map_msg = msg
         self._map_version += 1
@@ -381,6 +386,7 @@ class LaptopMappingService:
         profile_config: dict | None = None,
         backend: SlamToolboxBackendAdapter | None = None,
         slam_bridge: RosSlamBridge | None = None,
+        global_planner: GlobalPathPlanner | None = None,
     ):
         cfg = load_laptop_mapping_config() if profile_config is None else profile_config
         validate_c2_inputs(
@@ -398,7 +404,30 @@ class LaptopMappingService:
         self._return_provider = return_provider
         self._store = MapStore(map_root)
         self._backend = backend if backend is not None else SlamToolboxBackendAdapter()
-        self._planner = ExplorationPlanner()
+        planner_cfg = cfg.get('planner', {}) if isinstance(cfg.get('planner'), dict) else {}
+        self._planner_backend = str(planner_cfg.get('backend', 'bfs'))
+        self._owned_global_planner = False
+        if (
+            global_planner is None
+            and slam_bridge is not None
+            and self._planner_backend == 'nav2_navfn'
+        ):
+            global_planner = Nav2PlannerClient(
+                slam_bridge.node,
+                action_name=str(planner_cfg.get('action_name', '/compute_path_to_pose')),
+                planner_id=str(planner_cfg.get('planner_id', 'GridBased')),
+                timeout_sec=float(planner_cfg.get('timeout_sec', 0.15)),
+                non_blocking=True,
+                spin_once=slam_bridge.poll,
+            )
+            self._owned_global_planner = True
+        self._global_planner = global_planner
+        self._planner = ExplorationPlanner(
+            global_planner=global_planner,
+            replan_interval_sec=float(planner_cfg.get('replan_interval_sec', 0.5)),
+            waypoint_lookahead_m=float(planner_cfg.get('waypoint_lookahead_m', 0.35)),
+            fallback_to_bfs=bool(planner_cfg.get('fallback_to_bfs', True)),
+        )
         self._recovery = RecoveryController()
         self._odometry = OdometryPoseTracker()
         self._slam_bridge = slam_bridge
@@ -406,6 +435,7 @@ class LaptopMappingService:
         self._last_lidar_seq = -1
         self._last_map_id: str | None = None
         self._last_proposal: ExplorationProposal | None = None
+        self._renewable_proposal: ExplorationProposal | None = None
         self._gate = gate if gate is not None else SimulationModeGate(adapter, clock=clock)
         support_age_ns = int(float(cfg.get('support', {}).get('max_age_sec', 0.25)) * 1e9)
         self._coordinator = SessionCoordinator(
@@ -461,6 +491,10 @@ class LaptopMappingService:
         self._requests.close()
         self._status_requests.close()
         self._store.close()
+        if self._owned_global_planner and self._global_planner is not None:
+            closer = getattr(self._global_planner, 'close', None)
+            if callable(closer):
+                closer()
         closer = getattr(self._adapter, 'close', None)
         if callable(closer):
             closer()
@@ -496,11 +530,13 @@ class LaptopMappingService:
     def _step_live_mapping(self) -> None:
         sess = self._coordinator.status()
         if sess.mapId == 'none' or sess.phase not in ('running', 'recovering'):
+            self._renewable_proposal = None
             return
         if sess.mapId != self._last_map_id:
             self._last_wheel_seq = -1
             self._last_lidar_seq = -1
             self._last_map_id = sess.mapId
+            self._renewable_proposal = None
             existing_pose = self._backend.live_map(sess.mapId).poseEstimate
             if existing_pose is not None and existing_pose.valid:
                 self._odometry.set_pose(existing_pose)
@@ -508,6 +544,7 @@ class LaptopMappingService:
         now = self._clock()
         health = self._adapter.health(now)
         if any(item.status != 'fresh' for item in health.values()):
+            self._renewable_proposal = None
             return
         wheel_sample = health['wheel_feedback'].sample
         imu_sample = health['imu'].sample
@@ -519,6 +556,13 @@ class LaptopMappingService:
             self._last_wheel_seq = wheel_sample.sequence
 
         if lidar_sample.sequence <= self._last_lidar_seq:
+            if (
+                sess.phase == 'running'
+                and self._renewable_proposal is not None
+                and self._renewable_proposal.status == 'exploring'
+                and self._coordinator.can_admit_progress(now)
+            ):
+                self._coordinator.submit_drive_proposal(self._renewable_proposal)
             return
         self._last_lidar_seq = lidar_sample.sequence
 
@@ -561,6 +605,7 @@ class LaptopMappingService:
         live_obs = extract_live_obstacles(live.occupancy, pose, lidar_sample.payload)
         proposal = self._planner.propose(live.occupancy, pose, live_obstacles=live_obs)
         self._last_proposal = proposal
+        self._renewable_proposal = proposal if proposal.status == 'exploring' else None
         if proposal.status == 'exhausted' and live.occupancy.cells.count(0) > 0:
             self._coordinator.complete_exploration()
         else:
@@ -630,6 +675,8 @@ class LaptopMappingService:
             'chargingReady': self._coordinator.charging_ready,
             'profileId': self.profile_id,
             'robotInterfaceVersion': self.robot_interface_version,
+            'plannerBackend': self._planner_backend,
+            'lastPathSource': self._planner.last_path_source,
         }
 
     def visualization_snapshot(self) -> dict:

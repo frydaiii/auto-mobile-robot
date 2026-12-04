@@ -72,7 +72,8 @@ def _allowed(name):
     return remainder in {
         "config/bridge.yaml", "config/hardware.yaml", "config/laptop_mapping.yaml",
         "config/laptop_mapping_fixtures.yaml", "config/mapping.rviz",
-        "config/physical_mapping.template.yaml", "config/slam.yaml",
+        "config/nav2_planner.yaml", "config/physical_mapping.template.yaml",
+        "config/slam.yaml",
     }
 
 

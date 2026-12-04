@@ -45,5 +45,5 @@ aidlc/diagnostics/
 .codex
 .antigravity
 .agents
-ros2_ws
+ros2_ws/aidlc
 eim_config.toml

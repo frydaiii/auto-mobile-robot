@@ -31,6 +31,20 @@ Visualization Manager:
       Topic:
         Value: /map
         Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Map
+      Name: GlobalCostmap
+      Enabled: false
+      Alpha: 0.45
+      Color Scheme: costmap
+      Topic:
+        Value: /global_costmap/costmap
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Path
+      Name: GlobalPlan
+      Enabled: true
+      Color: 25; 255; 0
+      Topic:
+        Value: /plan
     - Class: rviz_default_plugins/TF
       Name: Transforms
       Enabled: true

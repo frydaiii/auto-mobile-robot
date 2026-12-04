@@ -30,6 +30,11 @@ def launch_setup(context):
     config_file = LaunchConfiguration('config_file').perform(context)
     with_slam = context.launch_configurations.get('with_slam', 'false').lower() == 'true'
     with_sim = context.launch_configurations.get('with_sim', 'false').lower() == 'true'
+    with_nav2_planner = context.launch_configurations.get('with_nav2_planner', 'false').lower() == 'true'
+    nav2_params_file = context.launch_configurations.get(
+        'nav2_params_file',
+        str(Path(get_package_share_directory('amr_bringup')) / 'config' / 'nav2_planner.yaml'),
+    )
     rviz = context.launch_configurations.get('rviz', 'false').lower() == 'true'
     gui = context.launch_configurations.get('gui', 'false').lower()
     bringup_share = Path(get_package_share_directory('amr_bringup'))
@@ -69,6 +74,16 @@ def launch_setup(context):
                 }.items(),
             )
         )
+    if with_nav2_planner:
+        actions.append(
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(str(bringup_share / 'launch' / 'nav2_planner.launch.py')),
+                launch_arguments={
+                    'use_sim_time': 'true' if profile_id == 'simulation' else 'false',
+                    'nav2_params_file': nav2_params_file,
+                }.items(),
+            )
+        )
     if rviz:
         actions.append(
             Node(
@@ -89,14 +104,17 @@ def launch_setup(context):
 
 def generate_launch_description() -> LaunchDescription:
     default_config = str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml')
+    default_nav2_params = str(Path(__file__).resolve().parents[1] / 'config' / 'nav2_planner.yaml')
     return LaunchDescription([
         DeclareLaunchArgument('runtime_dir', description='Owner-only runtime IPC directory'),
         DeclareLaunchArgument('map_root', description='Owner-only durable map store directory'),
         DeclareLaunchArgument('profile_id', default_value='simulation', choices=['simulation', 'physical']),
         DeclareLaunchArgument('config_file', default_value=default_config),
+        DeclareLaunchArgument('nav2_params_file', default_value=default_nav2_params),
         DeclareLaunchArgument('gui', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('with_sim', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('with_slam', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('with_nav2_planner', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
         OpaqueFunction(function=launch_setup),
     ])
