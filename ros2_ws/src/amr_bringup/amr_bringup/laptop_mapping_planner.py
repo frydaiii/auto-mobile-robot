@@ -1,7 +1,8 @@
 """Frontier-based exploration planner with optional Nav2 NavfnPlanner global pathing."""
 from collections import deque
 from dataclasses import dataclass
-from math import atan2, cos, floor, hypot, pi
+import heapq
+from math import atan2, cos, floor, hypot, log1p, pi
 from time import monotonic
 from typing import Callable
 
@@ -15,6 +16,27 @@ class ExplorationProposal:
     linear_mps: float
     angular_radps: float
     target_cell: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True)
+class FrontierCluster:
+    cells: frozenset[tuple[int, int]]
+    size: int
+    centroid_world: tuple[float, float]
+    target_cell: tuple[int, int]
+    approach_cell: tuple[int, int]
+    path_distance_m: float
+    heading_delta_rad: float
+    utility: float
+    direct: bool = True
+
+
+@dataclass(frozen=True)
+class BlacklistEntry:
+    world_xy: tuple[float, float]
+    map_id: str
+    expires_at: float
+    reason: str
 
 
 def _wrap_angle(angle: float) -> float:
@@ -74,6 +96,18 @@ class ExplorationPlanner:
         replan_interval_sec: float = 0.5,
         waypoint_lookahead_m: float = 0.35,
         fallback_to_bfs: bool = True,
+        min_frontier_cells: int = 1,
+        preferred_frontier_cells: int = 1,
+        gain_weight: float = 1.0,
+        distance_weight: float = 1.0,
+        heading_weight: float = 0.35,
+        commitment_bonus: float = 1.2,
+        commitment_radius_m: float = 0.40,
+        stuck_timeout_sec: float = 8.0,
+        progress_min_distance_m: float = 0.12,
+        blacklist_radius_m: float = 0.35,
+        blacklist_ttl_sec: float = 30.0,
+        max_nav_failures: int = 3,
         clock: Callable[[], float] = monotonic,
     ):
         self._max_linear = max_linear_mps
@@ -83,6 +117,18 @@ class ExplorationPlanner:
         self._replan_interval_sec = max(0.0, float(replan_interval_sec))
         self._waypoint_lookahead_m = max(0.05, float(waypoint_lookahead_m))
         self._fallback_to_bfs = bool(fallback_to_bfs)
+        self._min_frontier_cells = max(1, int(min_frontier_cells))
+        self._preferred_frontier_cells = max(self._min_frontier_cells, int(preferred_frontier_cells))
+        self._gain_weight = float(gain_weight)
+        self._distance_weight = float(distance_weight)
+        self._heading_weight = float(heading_weight)
+        self._commitment_bonus = float(commitment_bonus)
+        self._commitment_radius_m = max(0.0, float(commitment_radius_m))
+        self._stuck_timeout_sec = max(0.0, float(stuck_timeout_sec))
+        self._progress_min_distance_m = max(0.0, float(progress_min_distance_m))
+        self._blacklist_radius_m = max(0.0, float(blacklist_radius_m))
+        self._blacklist_ttl_sec = max(0.0, float(blacklist_ttl_sec))
+        self._max_nav_failures = max(1, int(max_nav_failures))
         self._clock = clock
         self._cached_cells: tuple[int, ...] | None = None
         self._cached_key: tuple[int, int, float] | None = None
@@ -93,8 +139,17 @@ class ExplorationPlanner:
         self._cached_nav_path: list[tuple[float, float]] | None = None
         self._committed_target_world: tuple[float, float] | None = None
         self._committed_map_id: str | None = None
+        self._active_map_id: str | None = None
+        self._progress_anchor_xy: tuple[float, float] | None = None
+        self._progress_anchor_time: float = -1e9
+        self._progress_target_world: tuple[float, float] | None = None
+        self._nav_failure_target: tuple[int, int] | None = None
+        self._consecutive_nav_failures: int = 0
+        self._blacklist: list[BlacklistEntry] = []
         self._last_path_source: str = 'none'
         self._last_world_path: tuple[tuple[float, float], ...] = ()
+        self._last_cluster_count: int = 0
+        self._last_selected_utility: float | None = None
 
     @property
     def last_path_source(self) -> str:
@@ -103,6 +158,104 @@ class ExplorationPlanner:
     @property
     def last_world_path(self) -> tuple[tuple[float, float], ...]:
         return self._last_world_path
+
+    @property
+    def last_cluster_count(self) -> int:
+        return self._last_cluster_count
+
+    @property
+    def last_selected_utility(self) -> float | None:
+        return self._last_selected_utility
+
+    @property
+    def blacklisted_count(self) -> int:
+        now = self._clock()
+        self._prune_blacklist(now)
+        return len(self._blacklist)
+
+    def clear_blacklist(self) -> None:
+        self._blacklist.clear()
+
+    def _prune_blacklist(self, now: float) -> None:
+        self._blacklist = [entry for entry in self._blacklist if entry.expires_at > now]
+
+    def _add_blacklist(
+        self, world_xy: tuple[float, float], map_id: str, now: float, reason: str
+    ) -> None:
+        self._blacklist.append(
+            BlacklistEntry(
+                world_xy=world_xy,
+                map_id=map_id,
+                expires_at=now + self._blacklist_ttl_sec,
+                reason=reason,
+            )
+        )
+
+    def _is_blacklisted(
+        self,
+        map_id: str,
+        centroid_world: tuple[float, float],
+        target_world: tuple[float, float],
+    ) -> bool:
+        for entry in self._blacklist:
+            if entry.map_id != map_id:
+                continue
+            ex, ey = entry.world_xy
+            if (
+                hypot(centroid_world[0] - ex, centroid_world[1] - ey) <= self._blacklist_radius_m
+                or hypot(target_world[0] - ex, target_world[1] - ey) <= self._blacklist_radius_m
+            ):
+                return True
+        return False
+
+    def _reset_progress_watchdog(self) -> None:
+        self._progress_anchor_xy = None
+        self._progress_anchor_time = -1e9
+        self._progress_target_world = None
+
+    def _pause_progress_watchdog(self, pose: PoseEstimate, now: float) -> None:
+        if self._progress_target_world is not None:
+            self._progress_anchor_xy = (pose.x, pose.y)
+            self._progress_anchor_time = now
+
+    def _update_progress_watchdog(
+        self, grid: OccupancyGrid, pose: PoseEstimate, now: float
+    ) -> None:
+        if (
+            self._committed_target_world is None
+            or self._committed_map_id != grid.map_id
+            or self._progress_anchor_xy is None
+        ):
+            return
+        moved = hypot(pose.x - self._progress_anchor_xy[0], pose.y - self._progress_anchor_xy[1])
+        if moved >= self._progress_min_distance_m:
+            self._progress_anchor_xy = (pose.x, pose.y)
+            self._progress_anchor_time = now
+            return
+        if self._stuck_timeout_sec > 0.0 and (now - self._progress_anchor_time) >= self._stuck_timeout_sec:
+            self._add_blacklist(self._committed_target_world, grid.map_id, now, 'stuck_no_progress')
+            self._clear_committed_target()
+            self._reset_progress_watchdog()
+            self.invalidate_cache()
+
+    def _commit_cluster(
+        self, grid: OccupancyGrid, pose: PoseEstimate, cluster: FrontierCluster, now: float
+    ) -> None:
+        target_world = self._cell_to_world(grid, cluster.target_cell)
+        self._committed_target_world = target_world
+        self._committed_map_id = grid.map_id
+        self._last_selected_utility = cluster.utility
+        if (
+            self._progress_target_world is None
+            or hypot(
+                target_world[0] - self._progress_target_world[0],
+                target_world[1] - self._progress_target_world[1],
+            )
+            > self._commitment_radius_m
+        ):
+            self._progress_target_world = target_world
+            self._progress_anchor_xy = (pose.x, pose.y)
+            self._progress_anchor_time = now
 
     def invalidate_cache(self) -> None:
         self._cached_nav_target = None
@@ -160,149 +313,6 @@ class ExplorationPlanner:
         self._cached_key = key
         self._cached_inflated = inflated
         return inflated
-
-    def _find_committed_frontier_path(
-        self,
-        grid: OccupancyGrid,
-        start: tuple[int, int],
-        blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
-        *,
-        hard_frontier_blocked: set[tuple[int, int]] | frozenset[tuple[int, int]] | None = None,
-        radius_m: float = 0.40,
-    ) -> tuple[list[tuple[int, int]], tuple[int, int]] | None:
-        if self._committed_target_world is None or self._committed_map_id != grid.map_id:
-            return None
-        anchor = self._world_to_cell(grid, *self._committed_target_world)
-        if anchor is None:
-            return None
-        width, height = grid.width, grid.height
-        cells = grid.cells
-        frontier_blocked = blocked if hard_frontier_blocked is None else hard_frontier_blocked
-        radius_cells = max(1, int(round(radius_m / grid.resolution)))
-        candidates: set[tuple[int, int]] = set()
-        ax, ay = anchor
-        if cells[ay * width + ax] == -1 and anchor not in frontier_blocked:
-            candidates.add(anchor)
-        else:
-            for dy in range(-radius_cells, radius_cells + 1):
-                ny = ay + dy
-                if not (0 <= ny < height):
-                    continue
-                for dx in range(-radius_cells, radius_cells + 1):
-                    if dx * dx + dy * dy > radius_cells * radius_cells:
-                        continue
-                    nx = ax + dx
-                    if 0 <= nx < width and cells[ny * width + nx] == -1:
-                        cell = (nx, ny)
-                        if cell not in frontier_blocked:
-                            candidates.add(cell)
-        if not candidates:
-            return None
-
-        parent: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
-        queue = deque([start])
-        fallback: tuple[list[tuple[int, int]], tuple[int, int]] | None = None
-        while queue:
-            cx, cy = queue.popleft()
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = cx + dx, cy + dy
-                if not (0 <= nx < width and 0 <= ny < height):
-                    continue
-                nxt = (nx, ny)
-                if nxt in parent:
-                    continue
-                val = cells[ny * width + nx]
-                if nxt in candidates:
-                    if nxt not in blocked:
-                        parent[nxt] = (cx, cy)
-                        return _reconstruct_path(parent, nxt), nxt
-                    if fallback is None and (cx, cy) != start:
-                        fallback = (_reconstruct_path(parent, (cx, cy)), nxt)
-                    continue
-                if nxt in blocked:
-                    continue
-                if val == 0:
-                    parent[nxt] = (cx, cy)
-                    queue.append(nxt)
-            for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-                nx, ny = cx + dx, cy + dy
-                if not (0 <= nx < width and 0 <= ny < height):
-                    continue
-                nxt = (nx, ny)
-                if nxt in blocked or nxt in parent:
-                    continue
-                if cells[ny * width + nx] != 0:
-                    continue
-                side_a = (cx + dx, cy)
-                side_b = (cx, cy + dy)
-                if (
-                    side_a in blocked
-                    or side_b in blocked
-                    or cells[side_a[1] * width + side_a[0]] != 0
-                    or cells[side_b[1] * width + side_b[0]] != 0
-                ):
-                    continue
-                parent[nxt] = (cx, cy)
-                queue.append(nxt)
-        return fallback
-
-    def _find_frontier_path(
-        self,
-        grid: OccupancyGrid,
-        start: tuple[int, int],
-        blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
-        *,
-        hard_frontier_blocked: set[tuple[int, int]] | frozenset[tuple[int, int]] | None = None,
-    ) -> tuple[list[tuple[int, int]], tuple[int, int]] | None:
-        width, height = grid.width, grid.height
-        cells = grid.cells
-        frontier_blocked = blocked if hard_frontier_blocked is None else hard_frontier_blocked
-        parent: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
-        queue = deque([start])
-        fallback: tuple[list[tuple[int, int]], tuple[int, int]] | None = None
-        while queue:
-            cx, cy = queue.popleft()
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = cx + dx, cy + dy
-                if not (0 <= nx < width and 0 <= ny < height):
-                    continue
-                nxt = (nx, ny)
-                if nxt in parent:
-                    continue
-                val = cells[ny * width + nx]
-                if val == -1:
-                    if nxt not in blocked:
-                        parent[nxt] = (cx, cy)
-                        return _reconstruct_path(parent, nxt), nxt
-                    if fallback is None and (cx, cy) != start and nxt not in frontier_blocked:
-                        fallback = (_reconstruct_path(parent, (cx, cy)), nxt)
-                    continue
-                if nxt in blocked:
-                    continue
-                if val == 0:
-                    parent[nxt] = (cx, cy)
-                    queue.append(nxt)
-            for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-                nx, ny = cx + dx, cy + dy
-                if not (0 <= nx < width and 0 <= ny < height):
-                    continue
-                nxt = (nx, ny)
-                if nxt in blocked or nxt in parent:
-                    continue
-                if cells[ny * width + nx] != 0:
-                    continue
-                side_a = (cx + dx, cy)
-                side_b = (cx, cy + dy)
-                if (
-                    side_a in blocked
-                    or side_b in blocked
-                    or cells[side_a[1] * width + side_a[0]] != 0
-                    or cells[side_b[1] * width + side_b[0]] != 0
-                ):
-                    continue
-                parent[nxt] = (cx, cy)
-                queue.append(nxt)
-        return fallback
 
     def _find_escape_path(
         self,
@@ -515,6 +525,183 @@ class ExplorationPlanner:
         wx, wy = self._cell_to_world(grid, waypoint)
         return self._steer_toward_point(wx, wy, pose, target, allow_reverse=allow_reverse)
 
+    def _extract_frontier_clusters(
+        self,
+        grid: OccupancyGrid,
+        pose: PoseEstimate,
+        start: tuple[int, int],
+        blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
+        *,
+        hard_frontier_blocked: set[tuple[int, int]] | frozenset[tuple[int, int]] | None = None,
+    ) -> tuple[list[FrontierCluster], dict[tuple[int, int], tuple[int, int] | None]]:
+        width, height = grid.width, grid.height
+        cells = grid.cells
+        res = grid.resolution
+        diag_cost = hypot(1.0, 1.0) * res
+        frontier_blocked = blocked if hard_frontier_blocked is None else hard_frontier_blocked
+
+        parent: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
+        dist_m: dict[tuple[int, int], float] = {start: 0.0}
+        heap: list[tuple[float, tuple[int, int]]] = [(0.0, start)]
+        frontier_candidates: dict[tuple[int, int], tuple[bool, float, tuple[int, int]]] = {}
+
+        while heap:
+            cur_d, (cx, cy) = heapq.heappop(heap)
+            if cur_d > dist_m.get((cx, cy), float('inf')):
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = cx + dx, cy + dy
+                if not (0 <= nx < width and 0 <= ny < height):
+                    continue
+                nxt = (nx, ny)
+                val = cells[ny * width + nx]
+                if val == -1 and nxt not in frontier_blocked:
+                    is_direct = nxt not in blocked
+                    if is_direct or (cx, cy) != start:
+                        cand_d = cur_d + res
+                        prev = frontier_candidates.get(nxt)
+                        if prev is None or (is_direct, -cand_d) > (prev[0], -prev[1]):
+                            frontier_candidates[nxt] = (is_direct, cand_d, (cx, cy))
+                    continue
+                if nxt in blocked or val != 0:
+                    continue
+                nd = cur_d + res
+                if nd + 1e-12 < dist_m.get(nxt, float('inf')):
+                    dist_m[nxt] = nd
+                    parent[nxt] = (cx, cy)
+                    heapq.heappush(heap, (nd, nxt))
+            for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                nx, ny = cx + dx, cy + dy
+                if not (0 <= nx < width and 0 <= ny < height):
+                    continue
+                nxt = (nx, ny)
+                if nxt in blocked or cells[ny * width + nx] != 0:
+                    continue
+                side_a = (cx + dx, cy)
+                side_b = (cx, cy + dy)
+                if (
+                    side_a in blocked
+                    or side_b in blocked
+                    or cells[side_a[1] * width + side_a[0]] != 0
+                    or cells[side_b[1] * width + side_b[0]] != 0
+                ):
+                    continue
+                nd = cur_d + diag_cost
+                if nd + 1e-12 < dist_m.get(nxt, float('inf')):
+                    dist_m[nxt] = nd
+                    parent[nxt] = (cx, cy)
+                    heapq.heappush(heap, (nd, nxt))
+
+        if not frontier_candidates:
+            return [], parent
+
+        visited: set[tuple[int, int]] = set()
+        raw_components: list[set[tuple[int, int]]] = []
+        for seed in frontier_candidates:
+            if seed in visited:
+                continue
+            comp: set[tuple[int, int]] = set()
+            q = deque([seed])
+            visited.add(seed)
+            while q:
+                fx, fy = q.popleft()
+                comp.add((fx, fy))
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        if dx == 0 and dy == 0:
+                            continue
+                        nb = (fx + dx, fy + dy)
+                        if nb in frontier_candidates and nb not in visited:
+                            visited.add(nb)
+                            q.append(nb)
+            if len(comp) >= self._min_frontier_cells:
+                raw_components.append(comp)
+
+        if not raw_components:
+            return [], parent
+
+        anchor_cell = (
+            self._world_to_cell(grid, *self._committed_target_world)
+            if self._committed_target_world is not None and self._committed_map_id == grid.map_id
+            else None
+        )
+        clusters: list[FrontierCluster] = []
+        for comp in raw_components:
+            direct_cells = [c for c in comp if frontier_candidates[c][0]]
+            usable_cells = direct_cells if direct_cells else list(comp)
+            world_by_cell = {c: self._cell_to_world(grid, c) for c in comp}
+            cx_w = sum(p[0] for p in world_by_cell.values()) / len(world_by_cell)
+            cy_w = sum(p[1] for p in world_by_cell.values()) / len(world_by_cell)
+            centroid = (cx_w, cy_w)
+
+            is_committed = False
+            if self._committed_target_world is not None and self._committed_map_id == grid.map_id:
+                cw_x, cw_y = self._committed_target_world
+                is_committed = (
+                    (anchor_cell is not None and anchor_cell in comp)
+                    or min(hypot(px - cw_x, py - cw_y) for px, py in world_by_cell.values())
+                    <= self._commitment_radius_m
+                )
+            if is_committed and anchor_cell is not None and (
+                anchor_cell in usable_cells or not direct_cells and anchor_cell in comp
+            ):
+                target_cell = anchor_cell
+            else:
+                target_cell = min(
+                    usable_cells,
+                    key=lambda c: (
+                        hypot(world_by_cell[c][0] - cx_w, world_by_cell[c][1] - cy_w),
+                        frontier_candidates[c][1],
+                        c[0],
+                        c[1],
+                    ),
+                )
+
+            cell_direct, path_dist, approach_cell = frontier_candidates[target_cell]
+            tx_w, ty_w = world_by_cell[target_cell]
+            if self._is_blacklisted(grid.map_id, centroid, (tx_w, ty_w)):
+                continue
+            heading_delta = _wrap_angle(atan2(ty_w - pose.y, tx_w - pose.x) - pose.yaw)
+            score = (
+                self._gain_weight * log1p(len(comp))
+                - self._distance_weight * path_dist
+                - self._heading_weight * abs(heading_delta)
+                + (self._commitment_bonus if is_committed else 0.0)
+            )
+            clusters.append(
+                FrontierCluster(
+                    cells=frozenset(comp),
+                    size=len(comp),
+                    centroid_world=centroid,
+                    target_cell=target_cell,
+                    approach_cell=approach_cell,
+                    path_distance_m=path_dist,
+                    heading_delta_rad=heading_delta,
+                    utility=score,
+                    direct=cell_direct,
+                )
+            )
+
+        if self._preferred_frontier_cells > self._min_frontier_cells:
+            preferred = [cl for cl in clusters if cl.size >= self._preferred_frontier_cells]
+            if preferred:
+                clusters = preferred
+
+        clusters.sort(key=lambda cl: (-cl.utility, cl.path_distance_m))
+        return clusters, parent
+
+    def _has_unblocked_clusters(
+        self,
+        grid: OccupancyGrid,
+        pose: PoseEstimate,
+        start: tuple[int, int],
+        blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
+    ) -> bool:
+        clusters, _ = self._extract_frontier_clusters(
+            grid, pose, start, blocked, hard_frontier_blocked=set()
+        )
+        return bool(clusters)
+
     def propose(
         self,
         grid: OccupancyGrid,
@@ -525,12 +712,28 @@ class ExplorationPlanner:
         if pose is None or not pose.valid:
             self._last_path_source = 'none'
             self._last_world_path = ()
+            self._last_cluster_count = 0
+            self._last_selected_utility = None
             return ExplorationProposal('waiting', 0.0, 0.0, None)
         start = self._pose_to_cell(grid, pose)
         if start is None:
             self._last_path_source = 'none'
             self._last_world_path = ()
+            self._last_cluster_count = 0
+            self._last_selected_utility = None
             return ExplorationProposal('waiting', 0.0, 0.0, None)
+
+        now = self._clock()
+        if self._active_map_id != grid.map_id:
+            self._active_map_id = grid.map_id
+            self.clear_blacklist()
+            self._clear_committed_target()
+            self._reset_progress_watchdog()
+            self._nav_failure_target = None
+            self._consecutive_nav_failures = 0
+            self.invalidate_cache()
+        self._prune_blacklist(now)
+        self._update_progress_watchdog(grid, pose, now)
 
         map_inflated = self._inflate_occupied(grid)
         safe_blocked = map_inflated | live_obstacles
@@ -541,75 +744,108 @@ class ExplorationPlanner:
             escape_path = self._find_escape_path(grid, start, safe_blocked, hard_blocked, escape_steps)
             if escape_path is not None:
                 escape_cell = escape_path[-1]
-                found = self._find_frontier_path(
-                    grid, escape_cell, safe_blocked, hard_frontier_blocked=live_obstacles
+                clusters, _ = self._extract_frontier_clusters(
+                    grid, pose, escape_cell, safe_blocked, hard_frontier_blocked=live_obstacles
                 )
-                if found is not None:
-                    _, target = found
+                self._last_cluster_count = len(clusters)
+                if clusters:
+                    target = clusters[0].target_cell
                     waypoint = escape_path[min(len(escape_path) - 1, 2)]
                     self._last_path_source = 'escape'
                     self._last_world_path = tuple(self._cell_to_world(grid, c) for c in escape_path)
+                    self._commit_cluster(grid, pose, clusters[0], now)
                     return self._steer_toward(
                         grid, pose, waypoint, target, allow_reverse=True
                     )
                 self._last_path_source = 'none'
                 self._last_world_path = ()
-                if (
-                    live_obstacles
-                    and self._find_frontier_path(
-                        grid, escape_cell, map_inflated, hard_frontier_blocked=set()
-                    ) is not None
-                ):
+                self._last_selected_utility = None
+                if live_obstacles and self._has_unblocked_clusters(grid, pose, escape_cell, map_inflated):
+                    self._pause_progress_watchdog(pose, now)
                     return ExplorationProposal('waiting', 0.0, 0.0, None)
                 return ExplorationProposal('exhausted', 0.0, 0.0, None)
 
             if start in live_obstacles:
                 self._last_path_source = 'none'
                 self._last_world_path = ()
+                self._last_cluster_count = 0
+                self._last_selected_utility = None
+                self._pause_progress_watchdog(pose, now)
                 return ExplorationProposal('waiting', 0.0, 0.0, None)
 
             # Narrow corridor fallback when no cell outside map inflation is reachable.
-            found = self._find_committed_frontier_path(
-                grid, start, live_obstacles
-            ) or self._find_frontier_path(grid, start, live_obstacles)
-            if found is None:
-                self._clear_committed_target()
-                self._last_path_source = 'none'
-                self._last_world_path = ()
-                if live_obstacles and self._find_frontier_path(grid, start, set()) is not None:
-                    return ExplorationProposal('waiting', 0.0, 0.0, None)
-                return ExplorationProposal('exhausted', 0.0, 0.0, None)
-            path, target = found
-            self._committed_target_world = self._cell_to_world(grid, target)
-            self._committed_map_id = grid.map_id
-            return self._follow_frontier_path(
-                grid, pose, start, path, target, blocked=live_obstacles, live_obstacles=live_obstacles
+            return self._select_and_follow_cluster(
+                grid,
+                pose,
+                start,
+                blocked=live_obstacles,
+                unblocked_check_blocked=set(),
+                live_obstacles=live_obstacles,
+                now=now,
             )
 
-        found = self._find_committed_frontier_path(
-            grid, start, safe_blocked, hard_frontier_blocked=live_obstacles
-        ) or self._find_frontier_path(
-            grid, start, safe_blocked, hard_frontier_blocked=live_obstacles
+        return self._select_and_follow_cluster(
+            grid,
+            pose,
+            start,
+            blocked=safe_blocked,
+            unblocked_check_blocked=map_inflated,
+            live_obstacles=live_obstacles,
+            now=now,
         )
-        if found is None:
-            self._clear_committed_target()
-            self._last_path_source = 'none'
-            self._last_world_path = ()
-            if (
-                live_obstacles
-                and self._find_frontier_path(
-                    grid, start, map_inflated, hard_frontier_blocked=set()
-                ) is not None
-            ):
-                return ExplorationProposal('waiting', 0.0, 0.0, None)
-            return ExplorationProposal('exhausted', 0.0, 0.0, None)
 
-        path, target = found
-        self._committed_target_world = self._cell_to_world(grid, target)
-        self._committed_map_id = grid.map_id
-        return self._follow_frontier_path(
-            grid, pose, start, path, target, blocked=safe_blocked, live_obstacles=live_obstacles
+    def _select_and_follow_cluster(
+        self,
+        grid: OccupancyGrid,
+        pose: PoseEstimate,
+        start: tuple[int, int],
+        *,
+        blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
+        unblocked_check_blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
+        live_obstacles: set[tuple[int, int]],
+        now: float,
+    ) -> ExplorationProposal:
+        clusters, parent = self._extract_frontier_clusters(
+            grid, pose, start, blocked, hard_frontier_blocked=live_obstacles
         )
+        remaining = len(clusters)
+        self._last_cluster_count = remaining
+        for chosen in clusters:
+            target = chosen.target_cell
+            path = _reconstruct_path(parent, chosen.approach_cell) + ([target] if chosen.direct else [])
+            self._commit_cluster(grid, pose, chosen, now)
+            proposal = self._follow_frontier_path(
+                grid, pose, start, path, target, blocked=blocked, live_obstacles=live_obstacles
+            )
+            if proposal.status == 'exploring':
+                self._consecutive_nav_failures = 0
+                self._nav_failure_target = None
+                return proposal
+            if self._nav_failure_target == target:
+                self._consecutive_nav_failures += 1
+            else:
+                self._nav_failure_target = target
+                self._consecutive_nav_failures = 1
+            if self._consecutive_nav_failures < self._max_nav_failures:
+                self._pause_progress_watchdog(pose, now)
+                return proposal
+            self._add_blacklist(self._cell_to_world(grid, target), grid.map_id, now, 'nav2_unreachable')
+            self._consecutive_nav_failures = 0
+            self._nav_failure_target = None
+            self._clear_committed_target()
+            self._reset_progress_watchdog()
+            self.invalidate_cache()
+            remaining -= 1
+            self._last_cluster_count = remaining
+
+        self._clear_committed_target()
+        self._reset_progress_watchdog()
+        self._last_path_source = 'none'
+        self._last_world_path = ()
+        self._last_selected_utility = None
+        if live_obstacles and self._has_unblocked_clusters(grid, pose, start, unblocked_check_blocked):
+            return ExplorationProposal('waiting', 0.0, 0.0, None)
+        return ExplorationProposal('exhausted', 0.0, 0.0, None)
 
     def _follow_frontier_path(
         self,

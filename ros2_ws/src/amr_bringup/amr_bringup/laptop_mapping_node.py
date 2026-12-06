@@ -427,6 +427,19 @@ class LaptopMappingService:
             replan_interval_sec=float(planner_cfg.get('replan_interval_sec', 0.5)),
             waypoint_lookahead_m=float(planner_cfg.get('waypoint_lookahead_m', 0.35)),
             fallback_to_bfs=bool(planner_cfg.get('fallback_to_bfs', True)),
+            min_frontier_cells=int(planner_cfg.get('min_frontier_cells', 1)),
+            preferred_frontier_cells=int(planner_cfg.get('preferred_frontier_cells', 1)),
+            gain_weight=float(planner_cfg.get('gain_weight', 1.0)),
+            distance_weight=float(planner_cfg.get('distance_weight', 1.0)),
+            heading_weight=float(planner_cfg.get('heading_weight', 0.35)),
+            commitment_bonus=float(planner_cfg.get('commitment_bonus', 1.2)),
+            commitment_radius_m=float(planner_cfg.get('commitment_radius_m', 0.40)),
+            stuck_timeout_sec=float(planner_cfg.get('stuck_timeout_sec', 8.0)),
+            progress_min_distance_m=float(planner_cfg.get('progress_min_distance_m', 0.12)),
+            blacklist_radius_m=float(planner_cfg.get('blacklist_radius_m', 0.35)),
+            blacklist_ttl_sec=float(planner_cfg.get('blacklist_ttl_sec', 30.0)),
+            max_nav_failures=int(planner_cfg.get('max_nav_failures', 3)),
+            clock=lambda: self._clock() * 1e-9,
         )
         self._recovery = RecoveryController()
         self._odometry = OdometryPoseTracker()
@@ -677,6 +690,8 @@ class LaptopMappingService:
             'robotInterfaceVersion': self.robot_interface_version,
             'plannerBackend': self._planner_backend,
             'lastPathSource': self._planner.last_path_source,
+            'frontierClusterCount': self._planner.last_cluster_count,
+            'blacklistedTargets': self._planner.blacklisted_count,
         }
 
     def visualization_snapshot(self) -> dict:

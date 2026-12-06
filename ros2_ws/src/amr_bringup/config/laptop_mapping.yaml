@@ -30,3 +30,15 @@ laptop_mapping:
     timeout_sec: 0.15
     waypoint_lookahead_m: 0.35
     fallback_to_bfs: true
+    min_frontier_cells: 1
+    preferred_frontier_cells: 3
+    gain_weight: 1.0
+    distance_weight: 1.0
+    heading_weight: 0.35
+    commitment_bonus: 1.2
+    commitment_radius_m: 0.40
+    stuck_timeout_sec: 8.0
+    progress_min_distance_m: 0.12
+    blacklist_radius_m: 0.35
+    blacklist_ttl_sec: 30.0
+    max_nav_failures: 3
