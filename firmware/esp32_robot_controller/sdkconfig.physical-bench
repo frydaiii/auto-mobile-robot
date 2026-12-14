@@ -1,0 +1,44 @@
+# Physical bench hardware overlay for the assembled ESP32-S3 2WD robot.
+# See docs/physical-robot-hardware.md for wiring details and safety rules.
+#
+# Usage (after filling in the pending calibration values below):
+#   idf.py -C firmware/esp32_robot_controller \
+#     -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.physical-bench" \
+#     build
+#
+# NOTE: Leave sdkconfig.defaults untouched so default/CI builds remain disabled.
+
+# Shared I2C bus: MakerEdu MKE-M18 (BD62130) + GY-521 (MPU-6050)
+CONFIG_AMR_I2C_SDA=8
+CONFIG_AMR_I2C_SCL=9
+CONFIG_AMR_MOTOR_I2C=0x40
+CONFIG_AMR_IMU_I2C=0x68
+
+# LDROBOT LD14 UART receive (115200 8N1).
+# Note: LD14 Green (PWM1) is wired to GPIO 16 for optional SW start/stop
+# (not yet driven by peripherals.cpp; tie to GND for 6 Hz auto-spin until added).
+CONFIG_AMR_LIDAR_RX=18
+
+# JGA25-370 wheel encoders (PCNT 4x quadrature)
+CONFIG_AMR_LEFT_A=4
+CONFIG_AMR_LEFT_B=5
+CONFIG_AMR_RIGHT_A=6
+CONFIG_AMR_RIGHT_B=7
+
+# C3 UDP link ports (defaults matching physical_mapping.template.yaml)
+CONFIG_AMR_C3_PORT=31414
+CONFIG_AMR_C3_PEER_PORT=31415
+
+# --- Pending bench calibration (Peripherals::start() requires non-zero values) ---
+CONFIG_AMR_LEFT_COUNTS=0
+CONFIG_AMR_RIGHT_COUNTS=0
+# CONFIG_AMR_LEFT_REVERSED is not set
+# CONFIG_AMR_RIGHT_REVERSED is not set
+# CONFIG_AMR_LEFT_MOTOR_REVERSED is not set
+# CONFIG_AMR_RIGHT_MOTOR_REVERSED is not set
+CONFIG_AMR_WHEEL_BASE_MM=0
+CONFIG_AMR_LINEAR_LIMIT_MM_S=0
+CONFIG_AMR_LIDAR_OFFSET_BINS=0
+
+# Keep at 0 (motion disabled) during stopped sensor & Wi-Fi commissioning checks.
+CONFIG_AMR_MAX_DUTY=0
