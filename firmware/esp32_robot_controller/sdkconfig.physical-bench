@@ -29,13 +29,17 @@ CONFIG_AMR_RIGHT_B=7
 CONFIG_AMR_C3_PORT=31414
 CONFIG_AMR_C3_PEER_PORT=31415
 
-# --- Pending bench calibration (Peripherals::start() requires non-zero values) ---
-CONFIG_AMR_LEFT_COUNTS=0
-CONFIG_AMR_RIGHT_COUNTS=0
-# CONFIG_AMR_LEFT_REVERSED is not set
+# --- Verified motor and encoder polarities (2026-12-14 bench test) ---
+CONFIG_AMR_LEFT_REVERSED=y
 # CONFIG_AMR_RIGHT_REVERSED is not set
 # CONFIG_AMR_LEFT_MOTOR_REVERSED is not set
-# CONFIG_AMR_RIGHT_MOTOR_REVERSED is not set
+CONFIG_AMR_RIGHT_MOTOR_REVERSED=y
+
+# --- Pending exact measurements (Peripherals::start() requires non-zero values) ---
+# Provisional 1-turn hand-spin: ~4540 counts/rev (likely 1:103 JGA25-370 = 4532)
+CONFIG_AMR_LEFT_COUNTS=0
+CONFIG_AMR_RIGHT_COUNTS=0
+# Provisional ruler estimate: ~200 mm
 CONFIG_AMR_WHEEL_BASE_MM=0
 CONFIG_AMR_LINEAR_LIMIT_MM_S=0
 CONFIG_AMR_LIDAR_OFFSET_BINS=0

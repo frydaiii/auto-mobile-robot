@@ -57,22 +57,47 @@ Current wiring and bench configuration for the assembled 2WD physical robot.
 - For **automatic 6 Hz spin** with unmodified firmware, connect LD14 Green (`PWM1`) to `GND` (`OUT-`).
 - For **software start/stop on `GPIO 16`**, add LEDC PWM support (24 kHz, 8-bit; 50% duty = `128` for >100 ms to unlock external PWM mode, ~45% duty = `115` to run at ~6 Hz, `0` to stop) to `peripherals.cpp`.
 
-## Calibration Status (Pending Bench Measurement)
+## Automated Hardware Verification (Loose-Wire & Regression Checks)
 
-Update `firmware/esp32_robot_controller/sdkconfig.physical-bench` once measured on the lifted chassis:
+Use `firmware/esp32_robot_controller/bench_diag/bench_diag.ino` + `scripts/hw_verify.py` whenever you want to verify all wiring, power rails, sensors, motors, and encoders (keep **MKE-M18 `J1 = OFF`** while USB is plugged in):
 
-| Parameter | Current Value | Status | How to Measure |
+```bash
+# 1. Sensors & buses only (no wheel motion):
+python3 scripts/hw_verify.py --flash
+
+# 2. Full check including bidirectional motor + quadrature encoder tests (LIFT WHEELS OFF DESK):
+python3 scripts/hw_verify.py --with-motors
+
+# 3. USB-only without 12 V battery (skips LD14 & motors):
+python3 scripts/hw_verify.py --skip-lidar
+
+# 4. Run via pytest (opt-in; skipped automatically in offline CI):
+AMR_HW_TEST=1 AMR_HW_MOTORS=1 python3 -m pytest tests/test_physical_hardware.py -v
+```
+
+What each check catches automatically:
+- **`esp32_ping`**: ESP32-S3 USB serial link, PCNT encoder driver init, expected GPIO map.
+- **`i2c_bus`**: Shared `GPIO 8`/`9` bus — flags missing MKE-M18 (`0x40`) or MPU-6050 (`0x68`).
+- **`mpu6050_imu`**: `WHO_AM_I` (`0x68`), gravity norm & upright `az`, yaw rest stability (`|gz| <= 0.15 rad/s`). Note: this GY-521 unit has a static roll offset `gx ≈ +0.85 rad/s` while yaw `gz ≈ 0.000 rad/s` is clean.
+- **`ld14_lidar`**: LM2596S 5.0 V rail, LD14 turret spin (`>= 2.5 Hz`), Yellow `TX` (`GPIO 18`) framing and full LD14 CRC-8 validation (`0` CRC errors), valid range points.
+- **`left_motor_encoder` / `right_motor_encoder`**: Bidirectional MKE-M18 drive + stop, 12 V / 5 A fuse / motor terminal clamping, channel swap detection, polarity check, and single-wire quadrature loss on `GPIO 4/5` and `GPIO 6/7`.
+
+## Calibration Status
+
+Update `firmware/esp32_robot_controller/sdkconfig.physical-bench` once the remaining ruler/multi-turn values are measured:
+
+| Parameter | Current Value | Status | Notes / How to Measure |
 | --- | --- | --- | --- |
-| `CONFIG_AMR_MOTOR_I2C` | `0x40` | Needs I²C scan confirmation | Run I²C scanner on `GPIO 8`/`9` |
-| `CONFIG_AMR_IMU_I2C` | `0x68` | Needs I²C scan confirmation | Verify `WHO_AM_I` (`0x75`) == `0x68` |
-| `CONFIG_AMR_LEFT_COUNTS` | `0` *(unset)* | Pending | Spin left wheel 1 exact turn forward (4× quadrature PCNT) |
-| `CONFIG_AMR_RIGHT_COUNTS` | `0` *(unset)* | Pending | Spin right wheel 1 exact turn forward (4× quadrature PCNT) |
-| `CONFIG_AMR_LEFT_REVERSED` | `n` | Pending | Set `y` if forward wheel rotation counts negative |
-| `CONFIG_AMR_RIGHT_REVERSED` | `n` | Pending | Set `y` if forward wheel rotation counts negative |
-| `CONFIG_AMR_LEFT_MOTOR_REVERSED` | `n` | Pending | Set `y` if positive command spins left wheel backward |
-| `CONFIG_AMR_RIGHT_MOTOR_REVERSED` | `n` | Pending | Set `y` if positive command spins right wheel backward |
-| `CONFIG_AMR_WHEEL_BASE_MM` | `0` *(unset)* | Pending | Measure center-to-center distance between left & right tires (mm) |
-| `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `0` *(unset)* | Pending | Measure calibrated maximum wheel linear speed (mm/s) |
+| `CONFIG_AMR_MOTOR_I2C` | `0x40` | Verified | Confirmed on I²C scan (`GPIO 8`/`9`) and bidirectional pulse test |
+| `CONFIG_AMR_IMU_I2C` | `0x68` | Verified | Confirmed `WHO_AM_I` (`0x75`) == `0x68`, `az ≈ 9.04 m/s²`, `gz ≈ 0.000 rad/s` |
+| `CONFIG_AMR_LEFT_REVERSED` | `y` | Verified | Left encoder counts negative on forward wheel spin |
+| `CONFIG_AMR_RIGHT_REVERSED` | `n` | Verified | Right encoder counts positive on forward wheel spin |
+| `CONFIG_AMR_LEFT_MOTOR_REVERSED` | `n` | Verified | MKE-M18 Ch 0 `+duty` spins left wheel forward |
+| `CONFIG_AMR_RIGHT_MOTOR_REVERSED` | `y` | Verified | MKE-M18 Ch 1 `-duty` spins right wheel forward (mirrored mount) |
+| `CONFIG_AMR_LEFT_COUNTS` | `0` *(unset)* | Pending exact | Provisional 1-turn hand spin: `4663` (~`4532` for 1:103 JGA25-370) |
+| `CONFIG_AMR_RIGHT_COUNTS` | `0` *(unset)* | Pending exact | Provisional 1-turn hand spin: `4417` (~`4532` for 1:103 JGA25-370) |
+| `CONFIG_AMR_WHEEL_BASE_MM` | `0` *(unset)* | Pending exact | Approximate ~`200 mm`; measure exact tire center-to-center with ruler |
+| `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `0` *(unset)* | Pending | Measure wheel diameter & max wheel speed (mm/s) |
 | `CONFIG_AMR_LIDAR_OFFSET_BINS` | `0` | Pending | Verify LD14 0° heading against a known front target (whole degrees) |
 | `CONFIG_AMR_MAX_DUTY` | `0` *(motion disabled)* | Keep `0` until stopped sensor/link checks pass | Raise conservatively only during supervised drive checks |
 

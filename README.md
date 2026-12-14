@@ -416,6 +416,47 @@ Before fabrication, measure the actual motor shaft, adapter engagement, wheel/br
 
 Software simulation can proceed separately. Its motor, sensor, battery, and docking assumptions must remain explicit until hardware measurements are available.
 
+## Physical hardware verification
+
+For the assembled ESP32-S3 2WD robot (see `docs/physical-robot-hardware.md` for wiring, pinout, and `firmware/esp32_robot_controller/sdkconfig.physical-bench` for the ESP-IDF overlay), you can run an automated loose-wire and subsystem check anytime over USB.
+
+### Safety prerequisites
+
+- Connect your computer to the ESP32-S3 **UART** USB-C port (not OTG).
+- Keep the MKE-M18 motor driver **`J1` jumper set to `OFF`** whenever USB is connected so 5 V does not back-feed into the computer.
+- **Lift the chassis so both wheels spin freely off the desk** before running any command with `--with-motors` or `AMR_HW_MOTORS=1`.
+
+### Run the verification suite
+
+Requires `arduino-cli` with the `esp32:esp32` core when using `--flash` (once `firmware/esp32_robot_controller/bench_diag/bench_diag.ino` is already on the ESP32-S3, `--flash` is optional):
+
+```bash
+# 1. Flash bench diagnostic firmware and verify ESP32, I2C, MPU-6050, and LD14 (no wheel motion):
+python3 scripts/hw_verify.py --flash
+
+# 2. Full check including bidirectional motor + quadrature encoder tests (LIFT WHEELS OFF DESK):
+python3 scripts/hw_verify.py --with-motors
+
+# 3. USB-only check without 12 V battery connected (skips LD14 & motors):
+python3 scripts/hw_verify.py --skip-lidar
+
+# 4. Machine-readable JSON report or custom serial port:
+python3 scripts/hw_verify.py --port /dev/ttyACM0 --with-motors --json
+
+# 5. Run via pytest (opt-in; live checks are skipped automatically in offline CI):
+AMR_HW_TEST=1 AMR_HW_MOTORS=1 python3 -m pytest tests/test_physical_hardware.py -v
+```
+
+### What the checks catch
+
+| Check | Verifies | Common faults diagnosed |
+| --- | --- | --- |
+| `esp32_ping` | Diagnostic firmware handshake, GPIO map, PCNT init | Wrong firmware flashed or bad USB serial link |
+| `i2c_bus` | Shared `GPIO 8` (SDA) / `GPIO 9` (SCL) scan | Missing MKE-M18 (`0x40`) or MPU-6050 (`0x68`), swapped SDA/SCL, loose GND |
+| `mpu6050_imu` | `WHO_AM_I` (`0x68`), gravity norm, upright `az`, yaw rest stability | Loose GY-521 wires, inverted mount, noisy 3.3 V rail |
+| `ld14_lidar` | 115200-baud UART on `GPIO 18`, LD14 CRC-8 (`0` errors), scan rate (`>= 2.5 Hz`) | Battery/5 A fuse disconnected, LM2596S `OUT` not at 5.0 V, loose TX or `OUT-` GND bridge |
+| `left_motor_encoder` / `right_motor_encoder` | Bidirectional MKE-M18 pulses, 4× quadrature counts, post-stop rest | Blown 5 A fuse, loose motor screw terminals, swapped channels/polarity, single loose encoder wire (`GPIO 4/5` or `GPIO 6/7`) |
+
 ## Validation checklist
 
 These are planned checks, not completed results. Numerical limits and pass criteria still need to be set from component documentation and measurements.
