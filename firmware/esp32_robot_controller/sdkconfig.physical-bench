@@ -42,10 +42,10 @@ CONFIG_AMR_LEFT_COUNTS=4532
 CONFIG_AMR_RIGHT_COUNTS=4532
 # Measured wheel track: 16 cm (160 mm) center-to-center (2026-12-15).
 CONFIG_AMR_WHEEL_BASE_MM=160
-# Provisional safe wheel-speed cap (mm/s).
-CONFIG_AMR_LINEAR_LIMIT_MM_S=300
-# Measured LD14 mount rotation (~122 deg) so bin 0 aligns straight ahead (2026-12-15).
-CONFIG_AMR_LIDAR_OFFSET_BINS=-122
+# Wheel-speed cap matched to exploration planner peak (0.12 m/s + 0.5 rad/s * 0.08 m = 160 mm/s).
+CONFIG_AMR_LINEAR_LIMIT_MM_S=180
+# Measured LD14 mount offset via baseline-vs-front difference scan (FRONT=0 deg, RIGHT=270 deg).
+CONFIG_AMR_LIDAR_OFFSET_BINS=138
 
-# Bench-verified upper motor duty (~31% PWM; keep wheels lifted during bench tests).
-CONFIG_AMR_MAX_DUTY=80
+# Floor-calibrated upper motor duty (~70% PWM -> duty ~120 at 0.12 m/s planner cruise).
+CONFIG_AMR_MAX_DUTY=180

@@ -97,9 +97,9 @@ Update `firmware/esp32_robot_controller/sdkconfig.physical-bench` once the remai
 | `CONFIG_AMR_LEFT_COUNTS` | `4532` *(provisional)* | Provisional | 1-turn hand spin avg ~`4540` (nominal 1:103 JGA25-370 = `4532`); refine with 1 m drive |
 | `CONFIG_AMR_RIGHT_COUNTS` | `4532` *(provisional)* | Provisional | 1-turn hand spin avg ~`4540` (nominal 1:103 JGA25-370 = `4532`); refine with 1 m drive |
 | `CONFIG_AMR_WHEEL_BASE_MM` | `160` | Verified | Measured tire center-to-center: `16 cm` (`160 mm`) |
-| `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `300` *(provisional)* | Provisional | Safe bench wheel-speed cap (`mm/s`); refine after wheel diameter & speed check |
-| `CONFIG_AMR_LIDAR_OFFSET_BINS` | `-122` | Verified | Front target measured at `+100.5°` with offset `-21`; `-122` aligns bin `0` straight ahead (`6.00 Hz` over C3) |
-| `CONFIG_AMR_MAX_DUTY` | `80` | Verified bench drive | Lifted-wheel C3 drive, CCW spin, explicit stop (`318 ms`), and ESP32 watchdog stop (`475 ms`, `controller watchdog expired`) passed |
+| `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `180` | Calibrated for planner | Matched to exploration planner max combined wheel speed (`160 mm/s` peak) |
+| `CONFIG_AMR_LIDAR_OFFSET_BINS` | `138` | Verified (diff scan) | Baseline-vs-front difference scan confirmed `FRONT=0°` and `RIGHT=270°` (`6.00 Hz` over C3) |
+| `CONFIG_AMR_MAX_DUTY` | `180` | Floor-tuned (pending re-test) | Raised from `80` (`duty=67` stalled right wheel on floor) so `0.12 m/s` cruise drives at `duty≈120` |
 
 ## Building Firmware with This Hardware Overlay
 
