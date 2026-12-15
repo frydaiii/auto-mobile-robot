@@ -345,7 +345,7 @@ def test_profile_cli_runs_local_node_and_releases_resources(cli_paths, monkeypat
             raise KeyboardInterrupt
 
     monkeypatch.setattr(profile, 'run_poll_timer', exercise_timer)
-    assert profile.main(args) == 0
+    assert profile.main([*args, '--ros-args', '-r', '__node:=physical_mapping']) == 0
     assert not peer.respond
     assert not (runtime / 'laptop_operator.sock').exists()
 

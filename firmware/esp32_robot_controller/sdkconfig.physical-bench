@@ -35,13 +35,15 @@ CONFIG_AMR_LEFT_REVERSED=y
 # CONFIG_AMR_LEFT_MOTOR_REVERSED is not set
 CONFIG_AMR_RIGHT_MOTOR_REVERSED=y
 
-# --- Pending exact measurements (Peripherals::start() requires non-zero values) ---
-# Provisional 1-turn hand-spin: ~4540 counts/rev (likely 1:103 JGA25-370 = 4532)
-CONFIG_AMR_LEFT_COUNTS=0
-CONFIG_AMR_RIGHT_COUNTS=0
-# Provisional ruler estimate: ~200 mm
-CONFIG_AMR_WHEEL_BASE_MM=0
-CONFIG_AMR_LINEAR_LIMIT_MM_S=0
+# --- Provisional calibration values (Peripherals::start() requires non-zero) ---
+# Refine with ruler + straight-line drive calibration before raising AMR_MAX_DUTY > 0.
+# Hand-spin avg ~4540 counts/rev; nominal 1:103 JGA25-370 = 4532 counts/rev.
+CONFIG_AMR_LEFT_COUNTS=4532
+CONFIG_AMR_RIGHT_COUNTS=4532
+# Measured wheel track: 16 cm (160 mm) center-to-center (2026-12-15).
+CONFIG_AMR_WHEEL_BASE_MM=160
+# Provisional safe wheel-speed cap (mm/s).
+CONFIG_AMR_LINEAR_LIMIT_MM_S=300
 CONFIG_AMR_LIDAR_OFFSET_BINS=0
 
 # Keep at 0 (motion disabled) during stopped sensor & Wi-Fi commissioning checks.

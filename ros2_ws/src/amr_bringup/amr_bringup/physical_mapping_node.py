@@ -15,6 +15,7 @@ from time import monotonic_ns, sleep as wall_sleep
 import rclpy
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
+from rclpy.utilities import remove_ros_args
 import yaml
 
 from .laptop_mapping_node import (
@@ -229,7 +230,8 @@ def main(argv=None):
     parser.add_argument('--map-root', type=Path, required=True)
     parser.add_argument('--physical-config', type=Path, required=True)
     parser.add_argument('--mapping-config', type=Path, default=DEFAULT_CONFIG_PATH)
-    args = parser.parse_args(argv)
+    raw_argv = sys.argv[1:] if argv is None else list(argv)
+    args = parser.parse_args(remove_ros_args(['physical_mapping', *raw_argv])[1:])
     os.umask(0o077)
     adapter = transport = None
     try:

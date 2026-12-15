@@ -94,12 +94,12 @@ Update `firmware/esp32_robot_controller/sdkconfig.physical-bench` once the remai
 | `CONFIG_AMR_RIGHT_REVERSED` | `n` | Verified | Right encoder counts positive on forward wheel spin |
 | `CONFIG_AMR_LEFT_MOTOR_REVERSED` | `n` | Verified | MKE-M18 Ch 0 `+duty` spins left wheel forward |
 | `CONFIG_AMR_RIGHT_MOTOR_REVERSED` | `y` | Verified | MKE-M18 Ch 1 `-duty` spins right wheel forward (mirrored mount) |
-| `CONFIG_AMR_LEFT_COUNTS` | `0` *(unset)* | Pending exact | Provisional 1-turn hand spin: `4663` (~`4532` for 1:103 JGA25-370) |
-| `CONFIG_AMR_RIGHT_COUNTS` | `0` *(unset)* | Pending exact | Provisional 1-turn hand spin: `4417` (~`4532` for 1:103 JGA25-370) |
-| `CONFIG_AMR_WHEEL_BASE_MM` | `0` *(unset)* | Pending exact | Approximate ~`200 mm`; measure exact tire center-to-center with ruler |
-| `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `0` *(unset)* | Pending | Measure wheel diameter & max wheel speed (mm/s) |
+| `CONFIG_AMR_LEFT_COUNTS` | `4532` *(provisional)* | Provisional | 1-turn hand spin avg ~`4540` (nominal 1:103 JGA25-370 = `4532`); refine with 1 m drive |
+| `CONFIG_AMR_RIGHT_COUNTS` | `4532` *(provisional)* | Provisional | 1-turn hand spin avg ~`4540` (nominal 1:103 JGA25-370 = `4532`); refine with 1 m drive |
+| `CONFIG_AMR_WHEEL_BASE_MM` | `160` | Verified | Measured tire center-to-center: `16 cm` (`160 mm`) |
+| `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `300` *(provisional)* | Provisional | Safe bench wheel-speed cap (`mm/s`); refine after wheel diameter & speed check |
 | `CONFIG_AMR_LIDAR_OFFSET_BINS` | `0` | Pending | Verify LD14 0° heading against a known front target (whole degrees) |
-| `CONFIG_AMR_MAX_DUTY` | `0` *(motion disabled)* | Keep `0` until stopped sensor/link checks pass | Raise conservatively only during supervised drive checks |
+| `CONFIG_AMR_MAX_DUTY` | `0` *(motion disabled)* | Verified stopped C3 link | Keep `0` until supervised bench drive check |
 
 ## Building Firmware with This Hardware Overlay
 
