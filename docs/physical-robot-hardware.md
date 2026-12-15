@@ -98,8 +98,8 @@ Update `firmware/esp32_robot_controller/sdkconfig.physical-bench` once the remai
 | `CONFIG_AMR_RIGHT_COUNTS` | `4532` *(provisional)* | Provisional | 1-turn hand spin avg ~`4540` (nominal 1:103 JGA25-370 = `4532`); refine with 1 m drive |
 | `CONFIG_AMR_WHEEL_BASE_MM` | `160` | Verified | Measured tire center-to-center: `16 cm` (`160 mm`) |
 | `CONFIG_AMR_LINEAR_LIMIT_MM_S` | `300` *(provisional)* | Provisional | Safe bench wheel-speed cap (`mm/s`); refine after wheel diameter & speed check |
-| `CONFIG_AMR_LIDAR_OFFSET_BINS` | `0` | Pending | Verify LD14 0° heading against a known front target (whole degrees) |
-| `CONFIG_AMR_MAX_DUTY` | `0` *(motion disabled)* | Verified stopped C3 link | Keep `0` until supervised bench drive check |
+| `CONFIG_AMR_LIDAR_OFFSET_BINS` | `-122` | Verified | Front target measured at `+100.5°` with offset `-21`; `-122` aligns bin `0` straight ahead (`6.00 Hz` over C3) |
+| `CONFIG_AMR_MAX_DUTY` | `80` | Verified bench drive | Lifted-wheel C3 drive, CCW spin, explicit stop (`318 ms`), and ESP32 watchdog stop (`475 ms`, `controller watchdog expired`) passed |
 
 ## Building Firmware with This Hardware Overlay
 

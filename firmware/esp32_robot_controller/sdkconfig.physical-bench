@@ -44,7 +44,8 @@ CONFIG_AMR_RIGHT_COUNTS=4532
 CONFIG_AMR_WHEEL_BASE_MM=160
 # Provisional safe wheel-speed cap (mm/s).
 CONFIG_AMR_LINEAR_LIMIT_MM_S=300
-CONFIG_AMR_LIDAR_OFFSET_BINS=0
+# Measured LD14 mount rotation (~122 deg) so bin 0 aligns straight ahead (2026-12-15).
+CONFIG_AMR_LIDAR_OFFSET_BINS=-122
 
-# Keep at 0 (motion disabled) during stopped sensor & Wi-Fi commissioning checks.
-CONFIG_AMR_MAX_DUTY=0
+# Bench-verified upper motor duty (~31% PWM; keep wheels lifted during bench tests).
+CONFIG_AMR_MAX_DUTY=80
