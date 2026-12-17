@@ -511,10 +511,10 @@ class WebControlGatewayServer:
                 control_epoch=self.coordinator.control_epoch,
                 code=code,
             )
-        if requester.client_session_id in self._clients:
-            self._send_json(requester, res)
         await self.poll_once()
         self._broadcast_status()
+        if requester.client_session_id in self._clients:
+            self._send_json(requester, res)
 
     async def _execute_mode_switch(self, requester: BrowserClientSession, request_id: str, target_mode: str) -> None:
         def _active_requester() -> BrowserClientSession | None:
