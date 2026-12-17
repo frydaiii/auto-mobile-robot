@@ -1,4 +1,5 @@
 """TDD tests for U2 OperatorControlCoordinator and redacted AuditLogger."""
+
 import json
 
 import pytest
@@ -139,41 +140,75 @@ def test_stop_resume_mapping_and_stationary_mode_switching_and_speed_preset():
     assert s1.ipc_action == {'op': 'pause'}
 
     # Switch to manual rejected while mapping running or saving or moving or hardware inhibited
-    assert coord.handle_command(
-        't1', {'type': 'switch_mode', 'requestId': 'r2', 'controlEpoch': ep, 'targetMode': 'manual'},
-        _gate(), _mapping(phase='running'),
-    ).result['code'] == 'MAPPING_RUNNING'
-    assert coord.handle_command(
-        't1', {'type': 'switch_mode', 'requestId': 'r3', 'controlEpoch': ep, 'targetMode': 'manual'},
-        _gate(), _mapping(phase='saving'),
-    ).result['code'] == 'MAPPING_SAVING'
-    assert coord.handle_command(
-        't1', {'type': 'switch_mode', 'requestId': 'r4', 'controlEpoch': ep, 'targetMode': 'manual'},
-        _gate(stationary=False), _mapping(phase='paused'),
-    ).result['code'] == 'ROBOT_MOVING'
-    assert coord.handle_command(
-        't1', {'type': 'switch_mode', 'requestId': 'r5', 'controlEpoch': ep, 'targetMode': 'manual'},
-        _gate(hw_inhibited=True), _mapping(phase='paused'),
-    ).result['code'] == 'HARDWARE_INHIBITED'
+    assert (
+        coord.handle_command(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'r2', 'controlEpoch': ep, 'targetMode': 'manual'},
+            _gate(),
+            _mapping(phase='running'),
+        ).result['code']
+        == 'MAPPING_RUNNING'
+    )
+    assert (
+        coord.handle_command(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'r3', 'controlEpoch': ep, 'targetMode': 'manual'},
+            _gate(),
+            _mapping(phase='saving'),
+        ).result['code']
+        == 'MAPPING_SAVING'
+    )
+    assert (
+        coord.handle_command(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'r4', 'controlEpoch': ep, 'targetMode': 'manual'},
+            _gate(stationary=False),
+            _mapping(phase='paused'),
+        ).result['code']
+        == 'ROBOT_MOVING'
+    )
+    assert (
+        coord.handle_command(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'r5', 'controlEpoch': ep, 'targetMode': 'manual'},
+            _gate(hw_inhibited=True),
+            _mapping(phase='paused'),
+        ).result['code']
+        == 'HARDWARE_INHIBITED'
+    )
 
     # Resume mapping rejected when not resumable or in manual mode
+    assert (
+        coord.handle_command(
+            't1',
+            {'type': 'resume_mapping', 'requestId': 'r6', 'controlEpoch': ep},
+            _gate(mode='manual'),
+            _mapping(phase='paused', can_resume=True),
+        ).result['code']
+        == 'NOT_RESUMABLE'
+    )
+    assert (
+        coord.handle_command(
+            't1',
+            {'type': 'resume_mapping', 'requestId': 'r7', 'controlEpoch': ep},
+            _gate(mode='autonomous'),
+            _mapping(phase='stopped', can_resume=False),
+        ).result['code']
+        == 'NOT_RESUMABLE'
+    )
     assert coord.handle_command(
-        't1', {'type': 'resume_mapping', 'requestId': 'r6', 'controlEpoch': ep},
-        _gate(mode='manual'), _mapping(phase='paused', can_resume=True),
-    ).result['code'] == 'NOT_RESUMABLE'
-    assert coord.handle_command(
-        't1', {'type': 'resume_mapping', 'requestId': 'r7', 'controlEpoch': ep},
-        _gate(mode='autonomous'), _mapping(phase='stopped', can_resume=False),
-    ).result['code'] == 'NOT_RESUMABLE'
-    assert coord.handle_command(
-        't1', {'type': 'resume_mapping', 'requestId': 'r8', 'controlEpoch': ep},
-        _gate(mode='autonomous'), _mapping(phase='paused', can_resume=True),
+        't1',
+        {'type': 'resume_mapping', 'requestId': 'r8', 'controlEpoch': ep},
+        _gate(mode='autonomous'),
+        _mapping(phase='paused', can_resume=True),
     ).ipc_action == {'op': 'resume'}
 
     # Switch to manual succeeds and resets speed preset to slow
     sw = coord.handle_command(
-        't1', {'type': 'switch_mode', 'requestId': 'r9', 'controlEpoch': ep, 'targetMode': 'manual'},
-        _gate(mode='autonomous', stationary=True), _mapping(phase='paused'),
+        't1',
+        {'type': 'switch_mode', 'requestId': 'r9', 'controlEpoch': ep, 'targetMode': 'manual'},
+        _gate(mode='autonomous', stationary=True),
+        _mapping(phase='paused'),
     )
     assert sw.ipc_action == {'op': 'mode', 'targetMode': 'manual', 'requestId': 'r9'}
     fin = coord.finish_mode_switch('r9', 'manual', accepted=True)
@@ -182,8 +217,10 @@ def test_stop_resume_mapping_and_stationary_mode_switching_and_speed_preset():
 
     # Set speed preset to normal in manual mode
     sp = coord.handle_command(
-        't1', {'type': 'set_speed_preset', 'requestId': 'r10', 'controlEpoch': ep, 'preset': 'normal'},
-        _gate(mode='manual'), _mapping(phase='paused'),
+        't1',
+        {'type': 'set_speed_preset', 'requestId': 'r10', 'controlEpoch': ep, 'preset': 'normal'},
+        _gate(mode='manual'),
+        _mapping(phase='paused'),
     )
     assert sp.result['accepted'] is True
     assert coord.speed_preset == 'normal'
@@ -280,71 +317,117 @@ def test_coordinator_error_and_edge_branches():
     assert run('t1', {'type': 'session_heartbeat', 'controlEpoch': 99}).result['code'] == 'NOT_CONTROLLER'
 
     # set_speed_preset error branches
-    assert run(
-        't2', {'type': 'set_speed_preset', 'requestId': 's0', 'controlEpoch': ep, 'preset': 'slow'}
-    ).result['code'] == 'NOT_CONTROLLER'
-    assert run(
-        't1', {'type': 'set_speed_preset', 'requestId': 's1', 'controlEpoch': ep, 'preset': 'turbo'}
-    ).result['code'] == 'INVALID_PAYLOAD'
-    assert run(
-        't1', {'type': 'set_speed_preset', 'requestId': 's2', 'controlEpoch': ep, 'preset': 'normal'},
-        gate={'ok': False},
-    ).result['code'] == 'BACKEND_UNAVAILABLE'
-    assert run(
-        't1', {'type': 'set_speed_preset', 'requestId': 's3', 'controlEpoch': ep, 'preset': 'normal'},
-        gate=_gate(mode='autonomous'),
-    ).result['code'] == 'INVALID_PAYLOAD'
+    assert (
+        run('t2', {'type': 'set_speed_preset', 'requestId': 's0', 'controlEpoch': ep, 'preset': 'slow'}).result['code']
+        == 'NOT_CONTROLLER'
+    )
+    assert (
+        run('t1', {'type': 'set_speed_preset', 'requestId': 's1', 'controlEpoch': ep, 'preset': 'turbo'}).result['code']
+        == 'INVALID_PAYLOAD'
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'set_speed_preset', 'requestId': 's2', 'controlEpoch': ep, 'preset': 'normal'},
+            gate={'ok': False},
+        ).result['code']
+        == 'BACKEND_UNAVAILABLE'
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'set_speed_preset', 'requestId': 's3', 'controlEpoch': ep, 'preset': 'normal'},
+            gate=_gate(mode='autonomous'),
+        ).result['code']
+        == 'INVALID_PAYLOAD'
+    )
 
     # stop_mapping / resume_mapping error branches
-    assert run(
-        't1', {'type': 'stop_mapping', 'requestId': 'm1', 'controlEpoch': ep}, mapping={'ok': False}
-    ).result['code'] == 'BACKEND_UNAVAILABLE'
-    assert run(
-        't1', {'type': 'stop_mapping', 'requestId': 'm2', 'controlEpoch': ep}, mapping=_mapping(phase='faulted')
-    ).result['code'] == 'HARDWARE_INHIBITED'
-    assert run(
-        't1', {'type': 'resume_mapping', 'requestId': 'm3', 'controlEpoch': ep}, gate={'ok': False}
-    ).result['code'] == 'BACKEND_UNAVAILABLE'
-    assert run(
-        't1', {'type': 'resume_mapping', 'requestId': 'm4', 'controlEpoch': ep}, mapping=_mapping(phase='saving')
-    ).result['code'] == 'MAPPING_SAVING'
+    assert (
+        run('t1', {'type': 'stop_mapping', 'requestId': 'm1', 'controlEpoch': ep}, mapping={'ok': False}).result['code']
+        == 'BACKEND_UNAVAILABLE'
+    )
+    assert (
+        run(
+            't1', {'type': 'stop_mapping', 'requestId': 'm2', 'controlEpoch': ep}, mapping=_mapping(phase='faulted')
+        ).result['code']
+        == 'HARDWARE_INHIBITED'
+    )
+    assert (
+        run('t1', {'type': 'resume_mapping', 'requestId': 'm3', 'controlEpoch': ep}, gate={'ok': False}).result['code']
+        == 'BACKEND_UNAVAILABLE'
+    )
+    assert (
+        run(
+            't1', {'type': 'resume_mapping', 'requestId': 'm4', 'controlEpoch': ep}, mapping=_mapping(phase='saving')
+        ).result['code']
+        == 'MAPPING_SAVING'
+    )
 
     # switch_mode error & idempotent branches
-    assert run(
-        't1', {'type': 'switch_mode', 'requestId': 'w1', 'controlEpoch': ep, 'targetMode': 'fly'}
-    ).result['code'] == 'INVALID_PAYLOAD'
-    assert run(
-        't1', {'type': 'switch_mode', 'requestId': 'w2', 'controlEpoch': ep, 'targetMode': 'manual'},
-        gate={'ok': False},
-    ).result['code'] == 'BACKEND_UNAVAILABLE'
-    assert run(
-        't1', {'type': 'switch_mode', 'requestId': 'w3', 'controlEpoch': ep, 'targetMode': 'manual'},
-        gate=_gate(mode='manual'),
-    ).result['accepted'] is True
-    assert run(
-        't1', {'type': 'switch_mode', 'requestId': 'w4', 'controlEpoch': ep, 'targetMode': 'autonomous'},
-        gate=_gate(mode='manual', transition='faulted'),
-    ).result['code'] == 'HARDWARE_INHIBITED'
+    assert (
+        run('t1', {'type': 'switch_mode', 'requestId': 'w1', 'controlEpoch': ep, 'targetMode': 'fly'}).result['code']
+        == 'INVALID_PAYLOAD'
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'w2', 'controlEpoch': ep, 'targetMode': 'manual'},
+            gate={'ok': False},
+        ).result['code']
+        == 'BACKEND_UNAVAILABLE'
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'w3', 'controlEpoch': ep, 'targetMode': 'manual'},
+            gate=_gate(mode='manual'),
+        ).result['accepted']
+        is True
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'switch_mode', 'requestId': 'w4', 'controlEpoch': ep, 'targetMode': 'autonomous'},
+            gate=_gate(mode='manual', transition='faulted'),
+        ).result['code']
+        == 'HARDWARE_INHIBITED'
+    )
     sw_ok = run('t1', {'type': 'switch_mode', 'requestId': 'w5', 'controlEpoch': ep, 'targetMode': 'manual'})
     assert sw_ok.ipc_action['op'] == 'mode' and coord.in_flight_mode_target == 'manual'
-    assert run(
-        't1', {'type': 'switch_mode', 'requestId': 'w6', 'controlEpoch': ep, 'targetMode': 'autonomous'}
-    ).result['code'] == 'MAPPING_SAVING'
+    assert (
+        run('t1', {'type': 'switch_mode', 'requestId': 'w6', 'controlEpoch': ep, 'targetMode': 'autonomous'}).result[
+            'code'
+        ]
+        == 'MAPPING_SAVING'
+    )
     coord.finish_mode_switch('w5', 'manual', accepted=False, code='BACKEND_UNAVAILABLE')
 
     # drive_hold / drive_stop error paths
-    assert run(
-        't1', {'type': 'drive_hold', 'controlEpoch': ep, 'seq': 1, 'linearMps': 0.1, 'angularRadps': 0.0},
-        gate={'ok': False},
-    ).result['code'] == 'BACKEND_UNAVAILABLE'
-    assert run(
-        't1', {'type': 'drive_hold', 'controlEpoch': ep, 'seq': 1, 'linearMps': 0.1, 'angularRadps': 0.0},
-        gate=_gate(mode='autonomous'),
-    ).result['code'] == 'HARDWARE_INHIBITED'
-    assert run(
-        't1', {'type': 'drive_stop', 'controlEpoch': ep, 'seq': 1, 'reason': 'bad_reason'},
-        gate=_gate(mode='manual'),
-    ).result['code'] == 'INVALID_PAYLOAD'
+    assert (
+        run(
+            't1',
+            {'type': 'drive_hold', 'controlEpoch': ep, 'seq': 1, 'linearMps': 0.1, 'angularRadps': 0.0},
+            gate={'ok': False},
+        ).result['code']
+        == 'BACKEND_UNAVAILABLE'
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'drive_hold', 'controlEpoch': ep, 'seq': 1, 'linearMps': 0.1, 'angularRadps': 0.0},
+            gate=_gate(mode='autonomous'),
+        ).result['code']
+        == 'HARDWARE_INHIBITED'
+    )
+    assert (
+        run(
+            't1',
+            {'type': 'drive_stop', 'controlEpoch': ep, 'seq': 1, 'reason': 'bad_reason'},
+            gate=_gate(mode='manual'),
+        ).result['code']
+        == 'INVALID_PAYLOAD'
+    )
     assert redact_sensitive([{'secret_val': 'x'}]) == [{'secret_val': '[REDACTED]'}]
 
 
@@ -389,5 +472,3 @@ def test_lease_post_init_validation_and_drive_ipc_result():
     res_down = coord.on_drive_ipc_result('t1', {'ok': False, 'unavailable': True})
     assert res_down.result['accepted'] is False and res_down.result['code'] == 'BACKEND_UNAVAILABLE'
     assert any('drive_ipc_rejected' in e for e in events)
-
-

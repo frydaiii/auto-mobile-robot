@@ -1,4 +1,5 @@
 """Fail-first TDD tests for U4 web control ROS 2 launches and staged static assets."""
+
 import importlib.util
 import json
 import os
@@ -44,8 +45,14 @@ def test_web_control_simulation_launch_composes_full_stack_and_auto_provisions_d
     desc = mod.generate_launch_description()
     arg_names = {e.name for e in desc.entities if isinstance(e, DeclareLaunchArgument)}
     assert {
-        'gui', 'rviz', 'runtime_dir', 'map_root', 'hardware_config',
-        'web_host', 'web_port', 'web_static_dir',
+        'gui',
+        'rviz',
+        'runtime_dir',
+        'map_root',
+        'hardware_config',
+        'web_host',
+        'web_port',
+        'web_static_dir',
     } <= arg_names
 
     # Explicit owner-only runtime_dir and map_root
@@ -54,16 +61,18 @@ def test_web_control_simulation_launch_composes_full_stack_and_auto_provisions_d
     rt.mkdir(mode=0o700)
     maps.mkdir(mode=0o700)
     ctx = LaunchContext()
-    ctx.launch_configurations.update({
-        'gui': 'false',
-        'rviz': 'false',
-        'runtime_dir': str(rt),
-        'map_root': str(maps),
-        'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
-        'web_host': '127.0.0.1',
-        'web_port': '8088',
-        'web_static_dir': str(WEB_STATIC_DIR),
-    })
+    ctx.launch_configurations.update(
+        {
+            'gui': 'false',
+            'rviz': 'false',
+            'runtime_dir': str(rt),
+            'map_root': str(maps),
+            'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
+            'web_host': '127.0.0.1',
+            'web_port': '8088',
+            'web_static_dir': str(WEB_STATIC_DIR),
+        }
+    )
     actions = mod.launch_setup(ctx)
     includes = [a for a in actions if isinstance(a, IncludeLaunchDescription)]
     nodes = [a for a in actions if isinstance(a, Node)]
@@ -86,16 +95,18 @@ def test_web_control_simulation_launch_composes_full_stack_and_auto_provisions_d
 
     # Auto-provisions 0700 runtime_dir & map_root and defaults web_static_dir when omitted
     ctx_auto = LaunchContext()
-    ctx_auto.launch_configurations.update({
-        'gui': 'true',
-        'rviz': 'false',
-        'runtime_dir': '',
-        'map_root': '',
-        'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
-        'web_host': '0.0.0.0',
-        'web_port': '8080',
-        'web_static_dir': '',
-    })
+    ctx_auto.launch_configurations.update(
+        {
+            'gui': 'true',
+            'rviz': 'false',
+            'runtime_dir': '',
+            'map_root': '',
+            'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
+            'web_host': '0.0.0.0',
+            'web_port': '8080',
+            'web_static_dir': '',
+        }
+    )
     auto_actions = mod.launch_setup(ctx_auto)
     auto_inc = [a for a in auto_actions if isinstance(a, IncludeLaunchDescription)]
     auto_rt = Path(dict(auto_inc[0].launch_arguments)['runtime_dir'])
@@ -112,16 +123,18 @@ def test_web_control_simulation_launch_composes_full_stack_and_auto_provisions_d
     bad_rt.mkdir(mode=0o755)
     os.chmod(bad_rt, 0o755)
     ctx_bad = LaunchContext()
-    ctx_bad.launch_configurations.update({
-        'gui': 'false',
-        'rviz': 'false',
-        'runtime_dir': str(bad_rt),
-        'map_root': str(maps),
-        'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
-        'web_host': '0.0.0.0',
-        'web_port': '8080',
-        'web_static_dir': str(WEB_STATIC_DIR),
-    })
+    ctx_bad.launch_configurations.update(
+        {
+            'gui': 'false',
+            'rviz': 'false',
+            'runtime_dir': str(bad_rt),
+            'map_root': str(maps),
+            'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
+            'web_host': '0.0.0.0',
+            'web_port': '8080',
+            'web_static_dir': str(WEB_STATIC_DIR),
+        }
+    )
     with pytest.raises(ValueError, match='0700'):
         mod.launch_setup(ctx_bad)
 
@@ -136,12 +149,14 @@ def test_simulation_profiles_launch_supports_startup_mode_and_validates_runtime_
     rt = tmp_path / 'sim_rt'
     rt.mkdir(mode=0o700)
     ctx = LaunchContext()
-    ctx.launch_configurations.update({
-        'runtime_dir': str(rt),
-        'gui': 'false',
-        'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
-        'startup_mode': 'autonomous',
-    })
+    ctx.launch_configurations.update(
+        {
+            'runtime_dir': str(rt),
+            'gui': 'false',
+            'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
+            'startup_mode': 'autonomous',
+        }
+    )
     actions = mod.launch_setup(ctx)
     nodes = [a for a in actions if isinstance(a, Node)]
     assert any('simulation_profile' in str(n.cmd) for n in nodes)
@@ -150,12 +165,14 @@ def test_simulation_profiles_launch_supports_startup_mode_and_validates_runtime_
     bad.mkdir(mode=0o755)
     os.chmod(bad, 0o755)
     ctx_bad = LaunchContext()
-    ctx_bad.launch_configurations.update({
-        'runtime_dir': str(bad),
-        'gui': 'false',
-        'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
-        'startup_mode': 'manual',
-    })
+    ctx_bad.launch_configurations.update(
+        {
+            'runtime_dir': str(bad),
+            'gui': 'false',
+            'hardware_config': str(Path(__file__).resolve().parents[1] / 'config/hardware.yaml'),
+            'startup_mode': 'manual',
+        }
+    )
     with pytest.raises(ValueError, match='owner-only'):
         mod.launch_setup(ctx_bad)
 
@@ -169,18 +186,20 @@ def test_laptop_mapping_and_physical_mapping_launches_wire_optional_web_gateway(
     rt = tmp_path / 'lap_rt'
     rt.mkdir(mode=0o700)
     ctx = LaunchContext()
-    ctx.launch_configurations.update({
-        'runtime_dir': str(rt),
-        'map_root': str(tmp_path / 'lap_maps'),
-        'profile_id': 'simulation',
-        'config_file': str(Path(__file__).resolve().parents[1] / 'config/laptop_mapping.yaml'),
-        'with_sim': 'true',
-        'with_web_gateway': 'true',
-        'web_host': '0.0.0.0',
-        'web_port': '8090',
-        'web_static_dir': str(WEB_STATIC_DIR),
-        'gui': 'false',
-    })
+    ctx.launch_configurations.update(
+        {
+            'runtime_dir': str(rt),
+            'map_root': str(tmp_path / 'lap_maps'),
+            'profile_id': 'simulation',
+            'config_file': str(Path(__file__).resolve().parents[1] / 'config/laptop_mapping.yaml'),
+            'with_sim': 'true',
+            'with_web_gateway': 'true',
+            'web_host': '0.0.0.0',
+            'web_port': '8090',
+            'web_static_dir': str(WEB_STATIC_DIR),
+            'gui': 'false',
+        }
+    )
     actions = laptop_mod.launch_setup(ctx)
     includes = [a for a in actions if isinstance(a, IncludeLaunchDescription)]
     assert dict(includes[0].launch_arguments)['gui'] == 'false'

@@ -1,4 +1,5 @@
 """Pure-Python operator control coordinator and redacted audit logger (`BR1.1`–`BR1.6`, `BR1.12`)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,16 +23,18 @@ SPEED_PRESET_BOUNDS = {
     'slow': (0.075, 0.30),
     'normal': (0.15, 0.60),
 }
-VALID_DRIVE_STOP_REASONS = frozenset((
-    'release',
-    'stop_button',
-    'spacebar',
-    'blur',
-    'visibility',
-    'pagehide',
-    'demoted',
-    'conflict',
-))
+VALID_DRIVE_STOP_REASONS = frozenset(
+    (
+        'release',
+        'stop_button',
+        'spacebar',
+        'blur',
+        'visibility',
+        'pagehide',
+        'demoted',
+        'conflict',
+    )
+)
 CANONICAL_MESSAGES = {
     'NOT_CONTROLLER': 'This tab does not hold control.',
     'ROBOT_MOVING': 'Stop the robot before switching modes or taking control.',
@@ -114,12 +117,7 @@ class ControlLease:
     expires_at_ns: int
 
     def __post_init__(self) -> None:
-        if (
-            self.control_epoch < 0
-            or self.acquired_ns < 0
-            or self.last_heartbeat_ns < 0
-            or self.expires_at_ns < 0
-        ):
+        if self.control_epoch < 0 or self.acquired_ns < 0 or self.last_heartbeat_ns < 0 or self.expires_at_ns < 0:
             raise ValueError('ControlLease epoch and timestamps must be non-negative')
 
 
@@ -189,9 +187,7 @@ class OperatorControlCoordinator:
         self._lock = threading.RLock()
         self._command_gate = CommandGate(require_bumpers=False)
         self._drive_lease_ms = PHYSICAL_DRIVE_LEASE_MS if profile == 'physical' else SIM_DRIVE_LEASE_MS
-        self.welcome_drive_lease_ms = (
-            PHYSICAL_WELCOME_LEASE_MS if profile == 'physical' else SIM_WELCOME_LEASE_MS
-        )
+        self.welcome_drive_lease_ms = PHYSICAL_WELCOME_LEASE_MS if profile == 'physical' else SIM_WELCOME_LEASE_MS
 
         self._control_lease = ControlLease(None, 0, 0, 0, 0)
         self._drive_lease = ManualDriveLease(None, 0, 0, 0.0, 0.0, 'slow', 0, False)
@@ -367,9 +363,7 @@ class OperatorControlCoordinator:
         else:
             new_epoch = cur.control_epoch + 1
 
-        self._control_lease = ControlLease(
-            session_id, new_epoch, now_ns, now_ns, now_ns + CONTROL_LEASE_TIMEOUT_NS
-        )
+        self._control_lease = ControlLease(session_id, new_epoch, now_ns, now_ns, now_ns + CONTROL_LEASE_TIMEOUT_NS)
         self._last_client_seq = 0
         self._clear_drive_lease()
         self._audit.log('control_acquired', control_epoch=new_epoch, client_session_id=session_id)
@@ -617,12 +611,7 @@ class OperatorControlCoordinator:
             return denied
         reason = payload.get('reason')
         seq = payload.get('seq')
-        if (
-            reason not in VALID_DRIVE_STOP_REASONS
-            or not isinstance(seq, int)
-            or isinstance(seq, bool)
-            or seq < 1
-        ):
+        if reason not in VALID_DRIVE_STOP_REASONS or not isinstance(seq, int) or isinstance(seq, bool) or seq < 1:
             return self._reject('', 'drive_stop', 'INVALID_PAYLOAD')
         self._last_client_seq = max(self._last_client_seq, seq)
         self._clear_drive_lease()

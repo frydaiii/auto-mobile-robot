@@ -1,4 +1,3 @@
-
 import hashlib
 import io
 import json
@@ -51,9 +50,7 @@ class ReleaseArchiveTest(unittest.TestCase):
         self.assertEqual(set(manifest["providers"]), {"C4", "C5", "C6"})
         for name, content in self.files.items():
             self.assertEqual((destination / name).read_bytes(), content)
-        self.assertEqual(
-            (destination / "ros/lib/amr_bringup/simulation_profile").stat().st_mode & 0o111, 0o111
-        )
+        self.assertEqual((destination / "ros/lib/amr_bringup/simulation_profile").stat().st_mode & 0o111, 0o111)
         self.assertEqual(
             evidence["manifestSha256"],
             hashlib.sha256((destination / "release-manifest.json").read_bytes()).hexdigest(),
@@ -175,9 +172,7 @@ class ReleaseArchiveTest(unittest.TestCase):
             _validate_layout(
                 {
                     **base,
-                    "ros/lib/amr_bringup/simulation_operator": {
-                        "linkTarget": "missing_dir/../simulation_profile"
-                    },
+                    "ros/lib/amr_bringup/simulation_operator": {"linkTarget": "missing_dir/../simulation_profile"},
                 }
             )
 
@@ -221,4 +216,3 @@ class ReleaseArchiveTest(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "does not describe"):
             verify_archive(mismatch, ev3)
-

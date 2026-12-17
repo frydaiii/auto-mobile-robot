@@ -14,7 +14,13 @@ from amr_bringup import physical_mapping_node as profile
 from amr_bringup.laptop_mapping_node import main as generic_main
 from amr_bringup.physical_link import HEALTH, Kind
 from amr_bringup.physical_mapping_node import (
-    ConnectedUdp, PhysicalSettings, StartupError, compose, read_key, validate_addresses, wait_for_link,
+    ConnectedUdp,
+    PhysicalSettings,
+    StartupError,
+    compose,
+    read_key,
+    validate_addresses,
+    wait_for_link,
 )
 from amr_bringup.physical_robot_adapter import PhysicalRobotAdapter
 from test_u3_physical_adapter import CONTROLLER, Peer, start
@@ -27,8 +33,9 @@ def test_physical_composition_refuses_missing_adapter(tmp_path):
 
 def test_default_generic_physical_mode_cannot_start_dummy_service(tmp_path):
     with pytest.raises(SystemExit) as error:
-        generic_main(['--runtime-dir', str(tmp_path), '--map-root', str(tmp_path),
-                      '--profile-id', 'physical', '--once'])
+        generic_main(
+            ['--runtime-dir', str(tmp_path), '--map-root', str(tmp_path), '--profile-id', 'physical', '--once']
+        )
     assert error.value.code == 2
 
 
@@ -54,9 +61,12 @@ def test_key_does_not_follow_symbolic_links(tmp_path):
 def test_only_private_on_link_addresses_are_accepted():
     validated = validate_addresses('192.168.8.1', '192.168.8.2', 24)
     assert str(validated[1]) == '192.168.8.2'
-    for local, peer in (('192.168.8.1', '192.168.9.3'),
-                        ('8.8.8.8', '8.8.8.9'), ('127.0.0.1', '127.0.0.2'),
-                        ('192.168.8.1', '192.168.8.255')):
+    for local, peer in (
+        ('192.168.8.1', '192.168.9.3'),
+        ('8.8.8.8', '8.8.8.9'),
+        ('127.0.0.1', '127.0.0.2'),
+        ('192.168.8.1', '192.168.8.255'),
+    ):
         with pytest.raises(StartupError):
             validate_addresses(local, peer, 24)
 
@@ -85,6 +95,7 @@ def physical_operator(tmp_path):
     runtime = tmp_path / 'run'
     runtime.mkdir(mode=0o700)
     with compose(adapter, runtime, tmp_path / 'maps', clock=lambda: now[0]) as service:
+
         def command(request_id, action, **options):
             request = {'requestId': request_id, 'command': action, **options}
             with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as operator:
@@ -100,8 +111,7 @@ def physical_operator(tmp_path):
 
 def test_physical_operator_resume_rejects_active_controller_output_fault(physical_operator):
     service, command, now, peer, adapter = physical_operator
-    peer.post(Kind.HEALTH, peer.last_health + 1,
-              HEALTH.pack(now[0], CONTROLLER, 1, 1, 1, 2, 4))
+    peer.post(Kind.HEALTH, peer.last_health + 1, HEALTH.pack(now[0], CONTROLLER, 1, 1, 1, 2, 4))
     adapter.poll()
     assert adapter.required_fresh()
 
@@ -142,34 +152,43 @@ def test_startup_wait_is_bounded(tmp_path):
     peer = Peer()
     peer.respond = False
     adapter = PhysicalRobotAdapter(bytes(range(32)), 'laptop', peer, clock=lambda: now[0])
+
     def sleep(seconds):
         now[0] += round(seconds * 1e9)
+
     with pytest.raises(StartupError, match='adapter-unavailable'):
         wait_for_link(adapter, clock=lambda: now[0], sleep=sleep)
     assert now[0] == 5_000_000_000
 
 
 NETWORK = {
-    'interface': 'wlan-0.test', 'local_address': '192.168.4.20',
-    'controller_address': '192.168.4.21', 'prefix_length': 24,
-    'local_port': 31415, 'controller_port': 31414, 'identity': 'laptop',
+    'interface': 'wlan-0.test',
+    'local_address': '192.168.4.20',
+    'controller_address': '192.168.4.21',
+    'prefix_length': 24,
+    'local_port': 31415,
+    'controller_port': 31414,
+    'identity': 'laptop',
 }
 
 
-@pytest.mark.parametrize(('field', 'value', 'message'), [
-    ('interface', 17, 'Wi-Fi interface'),
-    ('interface', 'ŵlan0', 'Wi-Fi interface'),
-    ('interface', '', 'Wi-Fi interface'),
-    ('interface', '../lan', 'Wi-Fi interface'),
-    ('local_port', '31415', 'C3 ports'),
-    ('controller_port', 65536, 'C3 ports'),
-    ('identity', 42, 'C3 peer identity'),
-    ('identity', 'robot\x00test', 'C3 peer identity'),
-    ('identity', '', 'C3 peer identity'),
-    ('prefix_length', True, 'private IPv4'),
-    ('local_address', 'invalid', 'private IPv4'),
-    ('controller_address', '192.168.4.20', 'same private Wi-Fi subnet'),
-])
+@pytest.mark.parametrize(
+    ('field', 'value', 'message'),
+    [
+        ('interface', 17, 'Wi-Fi interface'),
+        ('interface', 'ŵlan0', 'Wi-Fi interface'),
+        ('interface', '', 'Wi-Fi interface'),
+        ('interface', '../lan', 'Wi-Fi interface'),
+        ('local_port', '31415', 'C3 ports'),
+        ('controller_port', 65536, 'C3 ports'),
+        ('identity', 42, 'C3 peer identity'),
+        ('identity', 'robot\x00test', 'C3 peer identity'),
+        ('identity', '', 'C3 peer identity'),
+        ('prefix_length', True, 'private IPv4'),
+        ('local_address', 'invalid', 'private IPv4'),
+        ('controller_address', '192.168.4.20', 'same private Wi-Fi subnet'),
+    ],
+)
 def test_settings_reject_wrong_wire_endpoint(field, value, message):
     with pytest.raises(StartupError, match=message):
         replace(PhysicalSettings(**NETWORK), **{field: value}).validate()
@@ -199,8 +218,10 @@ def test_rejects_key_in_group_accessible_directory(tmp_path):
 
 
 def test_configured_udp_sends_and_only_accepts_selected_loopback_peer():
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer, \
-            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer,
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other,
+    ):
         peer.bind(('127.0.0.1', 0))
         peer.settimeout(1)
         transport = ConnectedUdp(('127.0.0.1', 0), peer.getsockname())
@@ -263,7 +284,7 @@ def test_validates_os_reported_wifi_subnet_before_binding(monkeypatch, mask):
         if operation == 0x8915:
             address = '192.168.4.20'
         else:
-            assert operation == 0x891b
+            assert operation == 0x891B
             address = mask
         return bytes(20) + socket.inet_aton(address)
 
@@ -299,7 +320,9 @@ def test_physical_launch_calls_injected_profile_and_isolates_discovery():
     spec.loader.exec_module(module)
     description = module.generate_launch_description()
     assert [item.name for item in description.entities[:3]] == [
-        'runtime_dir', 'map_root', 'physical_config',
+        'runtime_dir',
+        'map_root',
+        'physical_config',
     ]
     assert 'physical_mapping' in str(description.entities[-1].cmd)
 

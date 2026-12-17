@@ -12,14 +12,37 @@ from time import monotonic_ns
 
 from .command_gate import CommandGate
 from .physical_link import (
-    ACK, DRIVE, DRIVE_PERMISSION, HEALTH, OBSERVATION, STOP, ClientHandshake,
-    Kind, ProtocolError, ZERO_ID, decode, encode, inspect,
+    ACK,
+    DRIVE,
+    DRIVE_PERMISSION,
+    HEALTH,
+    OBSERVATION,
+    STOP,
+    ClientHandshake,
+    Kind,
+    ProtocolError,
+    ZERO_ID,
+    decode,
+    encode,
+    inspect,
 )
 from .simulation_adapter import (
-    REQUIRED_FRAMES, Imu, Lidar, Observation, RobotObservations, StreamHealth, WheelFeedback, finite,
+    REQUIRED_FRAMES,
+    Imu,
+    Lidar,
+    Observation,
+    RobotObservations,
+    StreamHealth,
+    WheelFeedback,
+    finite,
 )
 from .simulation_mode_gate import (
-    FaultEvent, ModeDriveAdmission, MotionAuthorization, STATIONARY_RAD_S, SimulationModeGate, ZERO,
+    FaultEvent,
+    ModeDriveAdmission,
+    MotionAuthorization,
+    STATIONARY_RAD_S,
+    SimulationModeGate,
+    ZERO,
 )
 
 MS = 1_000_000
@@ -34,8 +57,13 @@ STREAMS = tuple(REQUIRED_FRAMES)
 FRESH_NS = dict(zip(STREAMS, (500 * MS, 200 * MS, 200 * MS)))
 PAYLOADS = (Struct('!IBB180H'), Struct('!4f'), Struct('!6f'))
 CONTROLLER_OUTPUT_FAULT = 'controller output fault'
-FAULTS = ('none', 'required input unavailable', 'controller watchdog expired',
-          'controller drive window expired', CONTROLLER_OUTPUT_FAULT)
+FAULTS = (
+    'none',
+    'required input unavailable',
+    'controller watchdog expired',
+    'controller drive window expired',
+    CONTROLLER_OUTPUT_FAULT,
+)
 
 
 @dataclass
@@ -55,8 +83,7 @@ def _wire_id(text):
 class PhysicalRobotAdapter(RobotObservations):
     """Non-blocking C3 client. A fresh epoch never restores local motion authority."""
 
-    def __init__(self, key, identity, transport, *, clock=monotonic_ns,
-                 random_bytes=None, log_path=None):
+    def __init__(self, key, identity, transport, *, clock=monotonic_ns, random_bytes=None, log_path=None):
         super().__init__('physical-unbound', clock=clock)
         self.transport = transport
         kwargs = {} if random_bytes is None else {'random_bytes': random_bytes}
@@ -86,7 +113,10 @@ class PhysicalRobotAdapter(RobotObservations):
             self._logger = logging.Logger('amr.physical')
             # Two backups plus the active file, 30 MiB total.
             self._handler = logging.handlers.RotatingFileHandler(
-                log_path, maxBytes=10 * 1024 * 1024, backupCount=2, encoding='utf-8',
+                log_path,
+                maxBytes=10 * 1024 * 1024,
+                backupCount=2,
+                encoding='utf-8',
             )
             self._logger.addHandler(self._handler)
 
@@ -110,10 +140,19 @@ class PhysicalRobotAdapter(RobotObservations):
 
     def event(self, cause, now, **context):
         controller = self._session.controller_epoch.hex() if self._session else None
-        self._logger.warning('%s', json.dumps({
-            'cause': cause, 'time_ns': now, 'connectionEpoch': self.epoch,
-            'controllerEpoch': controller, **context,
-        }, separators=(',', ':')))
+        self._logger.warning(
+            '%s',
+            json.dumps(
+                {
+                    'cause': cause,
+                    'time_ns': now,
+                    'connectionEpoch': self.epoch,
+                    'controllerEpoch': controller,
+                    **context,
+                },
+                separators=(',', ':'),
+            ),
+        )
 
     def poll(self):
         now = self._clock()
@@ -211,8 +250,10 @@ class PhysicalRobotAdapter(RobotObservations):
             self._hello_at = now
         elif kind == Kind.HEALTH and self._candidate is not None:
             frame = decode(packet, self._candidate.key)
-            if frame.epoch == self._candidate.connection_epoch and self._health_values(
-                    frame, self._candidate.controller_epoch) is not None:
+            if (
+                frame.epoch == self._candidate.connection_epoch
+                and self._health_values(frame, self._candidate.controller_epoch) is not None
+            ):
                 self._activate(self._candidate, frame, now)
 
     def _activate(self, session, frame, now):
@@ -277,8 +318,9 @@ class PhysicalRobotAdapter(RobotObservations):
         except (StructError, ProtocolError):
             self.reject(self.epoch, stream, frame.sequence, 'malformed sensor payload')
             return
-        if payload is not None and self.accept(Observation(
-                self.epoch, stream, frame.sequence, timestamp, REQUIRED_FRAMES[stream], payload, capture)):
+        if payload is not None and self.accept(
+            Observation(self.epoch, stream, frame.sequence, timestamp, REQUIRED_FRAMES[stream], payload, capture)
+        ):
             self._accepted_source_time[stream] = timestamp
 
     def _payload(self, code, timestamp, values):
@@ -303,8 +345,7 @@ class PhysicalRobotAdapter(RobotObservations):
         self._sectors.setdefault(sector, bins)
         if len(self._sectors) != 2:
             return None
-        ranges = tuple(value / 1000 if value else None
-                       for value in self._sectors[0] + self._sectors[1])
+        ranges = tuple(value / 1000 if value else None for value in self._sectors[0] + self._sectors[1])
         return Lidar(0.0, pi / 180, 0.15, 8.0, ranges)
 
     def _health_for(self, stream, now):
@@ -340,8 +381,7 @@ class PhysicalRobotAdapter(RobotObservations):
             if now >= self._window_until:
                 self._fault_cause = 'controller drive window expired'
             elif now >= self._window_until - RENEWAL_NS:
-                self._permission = self._new_pending(Kind.DRIVE_PERMISSION,
-                                                      DRIVE_PERMISSION.pack(*self._authority))
+                self._permission = self._new_pending(Kind.DRIVE_PERMISSION, DRIVE_PERMISSION.pack(*self._authority))
 
     def _new_pending(self, kind, payload):
         now = self._clock()
@@ -352,7 +392,7 @@ class PhysicalRobotAdapter(RobotObservations):
         return pending
 
     def _wire(self, kind, payload):
-        if not self.connected or self._tx_seq >= 0xffffffff:
+        if not self.connected or self._tx_seq >= 0xFFFFFFFF:
             raise ProtocolError('C3 connection cannot allocate another sequence')
         self._tx_seq += 1
         return encode(kind, self._session.connection_epoch, self._tx_seq, payload, self._session.key)
@@ -387,15 +427,13 @@ class PhysicalRobotAdapter(RobotObservations):
                 self._fault_cause = ''
 
     def drive(self, command, now):
-        if (self._window == ZERO_ID or self._authority is None or now >= self._window_until or
-                not self.connected):
+        if self._window == ZERO_ID or self._authority is None or now >= self._window_until or not self.connected:
             return False
         try:
             controller_deadline = min(command.valid_until_ns, now + DRIVE_NS) - self._offset
             if not 0 < controller_deadline < 1 << 64:
                 return False
-            payload = DRIVE.pack(*self._authority, self._window, command.linear, command.angular,
-                                 controller_deadline)
+            payload = DRIVE.pack(*self._authority, self._window, command.linear, command.angular, controller_deadline)
             return self._send(self._wire(Kind.DRIVE, payload), now)
         except (ProtocolError, OverflowError):
             return False
@@ -459,8 +497,11 @@ class PhysicalMotionGate(SimulationModeGate):
             self._manual_local_deadline_ns = 0
             self._manual_waiting = False
             self.observations.event(
-                'mode switch confirmed', self._clock(),
-                mode=self.mode, gateEpoch=self.epoch, generation=self.generation,
+                'mode switch confirmed',
+                self._clock(),
+                mode=self.mode,
+                gateEpoch=self.epoch,
+                generation=self.generation,
             )
         return accepted
 
@@ -473,17 +514,15 @@ class PhysicalMotionGate(SimulationModeGate):
             or not self.observations.required_fresh(now)
         ):
             return False
-        if (
-            self._state not in ('inhibited', 'switch_failed')
-            and self._fault is None
-            and self._input_problem is None
-        ):
+        if self._state not in ('inhibited', 'switch_failed') and self._fault is None and self._input_problem is None:
             return True
         wheel_h = self.observations.health(now)['wheel_feedback']
         if wheel_h.status != 'fresh' or wheel_h.sample is None:
             return False
-        if max(abs(wheel_h.sample.payload.left_velocity),
-               abs(wheel_h.sample.payload.right_velocity)) > STATIONARY_RAD_S:
+        if (
+            max(abs(wheel_h.sample.payload.left_velocity), abs(wheel_h.sample.payload.right_velocity))
+            > STATIONARY_RAD_S
+        ):
             return False
         self.stop()
         self._fault = None
@@ -494,7 +533,11 @@ class PhysicalMotionGate(SimulationModeGate):
         self._sequence = -1
         self._state = 'stopped'
         self.observations.event(
-            'inhibit cleared', now, mode=self.mode, gateEpoch=self.epoch, generation=self.generation,
+            'inhibit cleared',
+            now,
+            mode=self.mode,
+            gateEpoch=self.epoch,
+            generation=self.generation,
         )
         return True
 
@@ -514,8 +557,11 @@ class PhysicalMotionGate(SimulationModeGate):
         self.advance(now)
         if self.mode != 'manual':
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': 'not in manual mode',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': 'not in manual mode',
             }
         if (
             self._state not in ('stopped', 'forwarding')
@@ -524,15 +570,16 @@ class PhysicalMotionGate(SimulationModeGate):
             or not self.observations.required_fresh(now)
         ):
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
                 'clampedAngularRadps': 0.0,
                 'reason': self._fault.cause if self._fault is not None else 'hardware inhibited',
             }
         if (
             (gate_epoch is not None and gate_epoch != self.epoch)
             or (
-                mode_generation is not None
-                and (type(mode_generation) is not int or mode_generation != self.generation)
+                mode_generation is not None and (type(mode_generation) is not int or mode_generation != self.generation)
             )
             or type(seq) is not int
             or seq <= self._sequence
@@ -542,8 +589,11 @@ class PhysicalMotionGate(SimulationModeGate):
             or not finite(angular_radps)
         ):
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': 'invalid drive parameters or stale fencing',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': 'invalid drive parameters or stale fencing',
             }
         now_sec = now / 1e9
         self._manual_limiter.receive(float(linear_mps), float(angular_radps), now_sec)
@@ -552,8 +602,11 @@ class PhysicalMotionGate(SimulationModeGate):
             self._sequence = seq
             self.stop()
             return {
-                'ok': True, 'accepted': True,
-                'clampedLinearMps': 0.0, 'clampedAngularRadps': 0.0, 'reason': None,
+                'ok': True,
+                'accepted': True,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': None,
             }
 
         local_expiry = now + min(lease_duration_ms * MS, MANUAL_LOCAL_LEASE_NS)
@@ -568,16 +621,21 @@ class PhysicalMotionGate(SimulationModeGate):
             auth = MotionAuthorization(sid, auth_id, self.epoch, self.generation, True, now + WINDOW_NS)
             if not self.observations.request_authority(auth):
                 return {
-                    'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                    'clampedAngularRadps': 0.0, 'reason': 'controller disconnected',
+                    'ok': True,
+                    'accepted': False,
+                    'clampedLinearMps': 0.0,
+                    'clampedAngularRadps': 0.0,
+                    'reason': 'controller disconnected',
                 }
             self._authorization = auth
             self._manual_local_deadline_ns = local_expiry
             self._manual_waiting = True
             self._sequence = seq
             return {
-                'ok': True, 'accepted': True,
-                'clampedLinearMps': clamped_lin, 'clampedAngularRadps': clamped_ang,
+                'ok': True,
+                'accepted': True,
+                'clampedLinearMps': clamped_lin,
+                'clampedAngularRadps': clamped_ang,
                 'reason': 'waiting_for_permission',
             }
 
@@ -586,8 +644,10 @@ class PhysicalMotionGate(SimulationModeGate):
             self._manual_waiting = True
             self._sequence = seq
             return {
-                'ok': True, 'accepted': True,
-                'clampedLinearMps': clamped_lin, 'clampedAngularRadps': clamped_ang,
+                'ok': True,
+                'accepted': True,
+                'clampedLinearMps': clamped_lin,
+                'clampedAngularRadps': clamped_ang,
                 'reason': 'waiting_for_permission',
             }
 
@@ -613,8 +673,11 @@ class PhysicalMotionGate(SimulationModeGate):
         )
         if not self.observations.drive(wire_cmd, now):
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': 'controller drive rejected',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': 'controller drive rejected',
             }
         self._sequence = seq
         self._drive = (clamped_lin, clamped_ang)
@@ -623,8 +686,10 @@ class PhysicalMotionGate(SimulationModeGate):
         self._manual_waiting = False
         self._state = 'forwarding'
         return {
-            'ok': True, 'accepted': True,
-            'clampedLinearMps': clamped_lin, 'clampedAngularRadps': clamped_ang,
+            'ok': True,
+            'accepted': True,
+            'clampedLinearMps': clamped_lin,
+            'clampedAngularRadps': clamped_ang,
             'reason': None,
         }
 
@@ -636,8 +701,7 @@ class PhysicalMotionGate(SimulationModeGate):
         if controller_fault == CONTROLLER_OUTPUT_FAULT:
             if self._fault is None or self._fault.cause != controller_fault:
                 self._inhibit(controller_fault, now)
-        elif (controller_fault and self._authorization is not None and
-              not self.observations.waiting_for_permission):
+        elif controller_fault and self._authorization is not None and not self.observations.waiting_for_permission:
             self._inhibit(controller_fault, now)
         if self.observations.connected or self._input_problem != 'link lost':
             super()._check_inputs(now)
@@ -645,9 +709,11 @@ class PhysicalMotionGate(SimulationModeGate):
             self._input_problem = 'link lost'
 
     def _valid_authority(self, authorization, now):
-        return (self.observations.connected and
-                self.observations.controller_fault != CONTROLLER_OUTPUT_FAULT and
-                super()._valid_authority(authorization, now))
+        return (
+            self.observations.connected
+            and self.observations.controller_fault != CONTROLLER_OUTPUT_FAULT
+            and super()._valid_authority(authorization, now)
+        )
 
     def authorize(self, authorization):
         accepted = super().authorize(authorization)
@@ -662,10 +728,13 @@ class PhysicalMotionGate(SimulationModeGate):
     def admit(self, command, channel):
         now = self._clock()
         self.advance(now)
-        if (self._state not in ('stopped', 'forwarding') or self._fault is not None or
-                not self._valid_drive(command, channel, now) or
-                not self._authorized_drive(command, now) or
-                not self.observations.drive(command, now)):
+        if (
+            self._state not in ('stopped', 'forwarding')
+            or self._fault is not None
+            or not self._valid_drive(command, channel, now)
+            or not self._authorized_drive(command, now)
+            or not self.observations.drive(command, now)
+        ):
             return False
         self._sequence = command.sequence
         self._drive = (command.linear, command.angular)
@@ -675,13 +744,12 @@ class PhysicalMotionGate(SimulationModeGate):
 
     def advance(self, now=None):
         now = self._clock() if now is None else now
-        if (
-            self.mode == 'manual'
-            and self._manual_local_deadline_ns > 0
-            and now >= self._manual_local_deadline_ns
-        ):
+        if self.mode == 'manual' and self._manual_local_deadline_ns > 0 and now >= self._manual_local_deadline_ns:
             self.observations.event(
-                'manual drive lease expired', now, gateEpoch=self.epoch, generation=self.generation,
+                'manual drive lease expired',
+                now,
+                gateEpoch=self.epoch,
+                generation=self.generation,
             )
             self.stop()
         super().advance(now)
@@ -706,9 +774,19 @@ class PhysicalMotionGate(SimulationModeGate):
         if needs_new_event:
             self._last_fault_id += 1
             self._fault = self._pending = FaultEvent(
-                self.epoch, self._last_fault_id, 0, cause, now, auth.session_id if auth else None,
+                self.epoch,
+                self._last_fault_id,
+                0,
+                cause,
+                now,
+                auth.session_id if auth else None,
             )
         if self._fault != previous:
-            self.observations.event(cause, now, gateEpoch=self.epoch, faultId=self._fault.fault_id,
-                                    sessionId=auth.session_id if auth else None,
-                                    authorizationId=auth.authorization_id if auth else None)
+            self.observations.event(
+                cause,
+                now,
+                gateEpoch=self.epoch,
+                faultId=self._fault.fault_id,
+                sessionId=auth.session_id if auth else None,
+                authorizationId=auth.authorization_id if auth else None,
+            )

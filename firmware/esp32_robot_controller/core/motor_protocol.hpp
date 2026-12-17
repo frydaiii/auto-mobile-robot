@@ -17,4 +17,4 @@ inline MotorPacket motor_packet(unsigned channel, int signed_duty) {
     return packet;
 }
 
-}  // namespace amr
+} // namespace amr

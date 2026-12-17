@@ -1,4 +1,5 @@
 """TDD tests for U2 stdlib asyncio HTTP/1.1 + RFC 6455 WebSocket server & CLI."""
+
 import asyncio
 import base64
 import hashlib
@@ -228,15 +229,37 @@ def test_cli_validation_startup_urls_and_exit_codes(tmp_path):
     assert lines_local == ['AMR Web Control UI (local): http://localhost:8080/']
 
     # Invalid port -> exit 2
-    assert main([
-        '--profile', 'simulation', '--runtime-dir', str(rt), '--static-dir', str(sdir), '--port', '99999',
-    ]) == EXIT_INVALID_CONFIG
+    assert (
+        main(
+            [
+                '--profile',
+                'simulation',
+                '--runtime-dir',
+                str(rt),
+                '--static-dir',
+                str(sdir),
+                '--port',
+                '99999',
+            ]
+        )
+        == EXIT_INVALID_CONFIG
+    )
     # Missing static manifest -> exit 2
     bad_static = tmp_path / 'bad_static'
     bad_static.mkdir()
-    assert main([
-        '--profile', 'simulation', '--runtime-dir', str(rt), '--static-dir', str(bad_static),
-    ]) == EXIT_INVALID_CONFIG
+    assert (
+        main(
+            [
+                '--profile',
+                'simulation',
+                '--runtime-dir',
+                str(rt),
+                '--static-dir',
+                str(bad_static),
+            ]
+        )
+        == EXIT_INVALID_CONFIG
+    )
     assert EXIT_BIND_ERROR == 3
 
 
@@ -245,7 +268,11 @@ def test_http_static_csp_health_snapshot_and_path_traversal(tmp_path):
         sdir = _make_static_dir(tmp_path)
         ipc = FakeIpc()
         srv = WebControlGatewayServer(
-            host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=ipc,
+            host='127.0.0.1',
+            port=0,
+            profile='simulation',
+            static_dir=sdir,
+            ipc=ipc,
         )
         await srv.start()
         try:
@@ -294,7 +321,11 @@ def test_websocket_rfc6455_control_drive_6_clients_and_invalid_payload(tmp_path)
         sdir = _make_static_dir(tmp_path)
         ipc = FakeIpc()
         srv = WebControlGatewayServer(
-            host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=ipc,
+            host='127.0.0.1',
+            port=0,
+            profile='simulation',
+            static_dir=sdir,
+            ipc=ipc,
         )
         await srv.start()
         conns = []
@@ -352,12 +383,33 @@ def test_websocket_rfc6455_control_drive_6_clients_and_invalid_payload(tmp_path)
                             assert frame['accepted'] is True
                             break
 
-            w0.write(_mask_ws_frame(0x1, json.dumps({
-                'type': 'drive_hold', 'controlEpoch': epoch, 'seq': 1, 'linearMps': 0.075, 'angularRadps': 0.0,
-            }).encode('utf-8')))
-            w0.write(_mask_ws_frame(0x1, json.dumps({
-                'type': 'drive_stop', 'controlEpoch': epoch, 'seq': 2, 'reason': 'release',
-            }).encode('utf-8')))
+            w0.write(
+                _mask_ws_frame(
+                    0x1,
+                    json.dumps(
+                        {
+                            'type': 'drive_hold',
+                            'controlEpoch': epoch,
+                            'seq': 1,
+                            'linearMps': 0.075,
+                            'angularRadps': 0.0,
+                        }
+                    ).encode('utf-8'),
+                )
+            )
+            w0.write(
+                _mask_ws_frame(
+                    0x1,
+                    json.dumps(
+                        {
+                            'type': 'drive_stop',
+                            'controlEpoch': epoch,
+                            'seq': 2,
+                            'reason': 'release',
+                        }
+                    ).encode('utf-8'),
+                )
+            )
             # Binary frame rejected cleanly with INVALID_PAYLOAD
             w0.write(_mask_ws_frame(0x2, b'\x01\x02'))
             await w0.drain()
@@ -442,10 +494,20 @@ def test_async_mode_switch_polling_resume_errors_and_bind_exit_code(tmp_path):
         blocker.bind(('127.0.0.1', 0))
         blocker.listen(1)
         busy_port = blocker.getsockname()[1]
-        rc = main([
-            '--host', '127.0.0.1', '--port', str(busy_port),
-            '--profile', 'simulation', '--runtime-dir', str(rt), '--static-dir', str(sdir),
-        ])
+        rc = main(
+            [
+                '--host',
+                '127.0.0.1',
+                '--port',
+                str(busy_port),
+                '--profile',
+                'simulation',
+                '--runtime-dir',
+                str(rt),
+                '--static-dir',
+                str(sdir),
+            ]
+        )
         assert rc == EXIT_BIND_ERROR
 
     async def _run_async():
@@ -476,7 +538,11 @@ def test_async_mode_switch_polling_resume_errors_and_bind_exit_code(tmp_path):
         ipc.phase = 'paused'
         ipc.can_resume = True
         srv = WebControlGatewayServer(
-            host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=ipc,
+            host='127.0.0.1',
+            port=0,
+            profile='simulation',
+            static_dir=sdir,
+            ipc=ipc,
             startup_mode='autonomous',
         )
         await srv.start()
@@ -515,9 +581,18 @@ def test_async_mode_switch_polling_resume_errors_and_bind_exit_code(tmp_path):
                             break
 
                 # Resume fails with 'saving' -> MAPPING_SAVING
-                w.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'resume_mapping', 'requestId': 'res1', 'controlEpoch': epoch,
-                }).encode('utf-8')))
+                w.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'resume_mapping',
+                                'requestId': 'res1',
+                                'controlEpoch': epoch,
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w.drain()
                 while True:
                     op, pl = await _read_server_ws_frame(r)
@@ -528,9 +603,19 @@ def test_async_mode_switch_polling_resume_errors_and_bind_exit_code(tmp_path):
                             break
 
                 # Switch to manual polls transitioning -> idle asynchronously
-                w.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'switch_mode', 'requestId': 'sw1', 'controlEpoch': epoch, 'targetMode': 'manual',
-                }).encode('utf-8')))
+                w.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'switch_mode',
+                                'requestId': 'sw1',
+                                'controlEpoch': epoch,
+                                'targetMode': 'manual',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w.drain()
                 while True:
                     op, pl = await _read_server_ws_frame(r)
@@ -553,14 +638,31 @@ def test_async_mode_switch_polling_resume_errors_and_bind_exit_code(tmp_path):
                 # Switch to auto fails cleanly when gate transitions to faulted
                 ipc.request_mode = lambda m: {'ok': True, 'accepted': True, 'transitionState': 'transitioning'}
                 ipc.get_gate_state = lambda: {
-                    'ok': True, 'profile': 'simulation', 'mode': 'manual', 'gateEpoch': 'e1',
-                    'modeGeneration': 2, 'transitionState': 'faulted', 'stationary': True,
-                    'linearVelocityMps': 0.0, 'angularVelocityRadps': 0.0,
-                    'hardwareInhibited': True, 'faultReason': 'fault',
+                    'ok': True,
+                    'profile': 'simulation',
+                    'mode': 'manual',
+                    'gateEpoch': 'e1',
+                    'modeGeneration': 2,
+                    'transitionState': 'faulted',
+                    'stationary': True,
+                    'linearVelocityMps': 0.0,
+                    'angularVelocityRadps': 0.0,
+                    'hardwareInhibited': True,
+                    'faultReason': 'fault',
                 }
-                w.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'switch_mode', 'requestId': 'sw2', 'controlEpoch': epoch, 'targetMode': 'autonomous',
-                }).encode('utf-8')))
+                w.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'switch_mode',
+                                'requestId': 'sw2',
+                                'controlEpoch': epoch,
+                                'targetMode': 'autonomous',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w.drain()
                 while True:
                     op, pl = await _read_server_ws_frame(r)
@@ -616,7 +718,11 @@ def test_gateway_end_to_end_against_live_u1_mapping_sockets(tmp_path):
 
         async def _run_e2e():
             srv = WebControlGatewayServer(
-                host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=ipc,
+                host='127.0.0.1',
+                port=0,
+                profile='simulation',
+                static_dir=sdir,
+                ipc=ipc,
             )
             pump_stop = False
 
@@ -687,7 +793,6 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                 # Tab 1 takes control
                 w1.write(_mask_ws_frame(0x1, json.dumps({'type': 'take_control', 'requestId': 'c1'}).encode('utf-8')))
                 await w1.drain()
-                ep1 = 0
                 while True:
                     _, pl = await _read_server_ws_frame(r1)
                     f = json.loads(pl)
@@ -747,9 +852,20 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                 orig_drive = ipc.send_drive
                 orig_stop = ipc.send_stop
                 ipc.send_drive = lambda **kw: {'ok': True, 'accepted': False, 'reason': 'inhibited'}
-                w2.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'drive_hold', 'controlEpoch': ep2, 'seq': 1, 'linearMps': 0.05, 'angularRadps': 0.0,
-                }).encode('utf-8')))
+                w2.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'drive_hold',
+                                'controlEpoch': ep2,
+                                'seq': 1,
+                                'linearMps': 0.05,
+                                'angularRadps': 0.0,
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w2.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r2)
@@ -758,9 +874,19 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                         assert f['accepted'] is False and f['code'] == 'HARDWARE_INHIBITED'
                         break
                 ipc.send_stop = lambda reason: {'ok': False, 'unavailable': True, 'reason': 'sock down'}
-                w2.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'drive_stop', 'controlEpoch': ep2, 'seq': 2, 'reason': 'stop_button',
-                }).encode('utf-8')))
+                w2.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'drive_stop',
+                                'controlEpoch': ep2,
+                                'seq': 2,
+                                'reason': 'stop_button',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w2.drain()
                 await asyncio.sleep(0.05)
                 assert any('stop_ipc_failed' in e for e in events)
@@ -774,9 +900,18 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                 ipc.can_resume = True
                 await srv.poll_once()
                 ipc.resume_mapping = lambda: {'ok': False, 'reason': 'pending save unresolved'}
-                w2.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'resume_mapping', 'requestId': 'r_save', 'controlEpoch': ep2,
-                }).encode('utf-8')))
+                w2.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'resume_mapping',
+                                'requestId': 'r_save',
+                                'controlEpoch': ep2,
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w2.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r2)
@@ -786,9 +921,18 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                         break
 
                 ipc.resume_mapping = lambda: {'ok': False, 'reason': 'required inputs not fresh'}
-                w2.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'resume_mapping', 'requestId': 'r_fresh', 'controlEpoch': ep2,
-                }).encode('utf-8')))
+                w2.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'resume_mapping',
+                                'requestId': 'r_fresh',
+                                'controlEpoch': ep2,
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w2.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r2)
@@ -799,17 +943,35 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
 
                 # Aborted mode switch (idle with mode != target) fails immediately
                 ipc.mode = 'manual'
-                await srv.poll_once()
                 ipc.request_mode = lambda m: {'ok': True, 'accepted': True, 'transitionState': 'transitioning'}
                 ipc.get_gate_state = lambda: {
-                    'ok': True, 'profile': 'simulation', 'mode': 'manual', 'gateEpoch': 'e1',
-                    'modeGeneration': 2, 'transitionState': 'idle', 'stationary': True,
-                    'linearVelocityMps': 0.0, 'angularVelocityRadps': 0.0,
-                    'hardwareInhibited': False, 'faultReason': None,
+                    'ok': True,
+                    'profile': 'simulation',
+                    'mode': 'manual',
+                    'gateEpoch': 'e1',
+                    'modeGeneration': 2,
+                    'transitionState': 'idle',
+                    'stationary': True,
+                    'linearVelocityMps': 0.0,
+                    'angularVelocityRadps': 0.0,
+                    'hardwareInhibited': False,
+                    'faultReason': None,
                 }
-                w2.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'switch_mode', 'requestId': 'sw_abort', 'controlEpoch': ep2, 'targetMode': 'autonomous',
-                }).encode('utf-8')))
+                await srv.poll_once()
+                await srv.poll_once()
+                w2.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'switch_mode',
+                                'requestId': 'sw_abort',
+                                'controlEpoch': ep2,
+                                'targetMode': 'autonomous',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w2.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r2)
@@ -823,14 +985,31 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                 monkeypatch.setattr(srv_mod, 'MODE_SWITCH_TIMEOUT_S', 0.06)
                 monkeypatch.setattr(srv_mod, 'MODE_POLL_INTERVAL_S', 0.02)
                 ipc.get_gate_state = lambda: {
-                    'ok': True, 'profile': 'simulation', 'mode': 'manual', 'gateEpoch': 'e1',
-                    'modeGeneration': 2, 'transitionState': 'transitioning', 'stationary': True,
-                    'linearVelocityMps': 0.0, 'angularVelocityRadps': 0.0,
-                    'hardwareInhibited': False, 'faultReason': None,
+                    'ok': True,
+                    'profile': 'simulation',
+                    'mode': 'manual',
+                    'gateEpoch': 'e1',
+                    'modeGeneration': 2,
+                    'transitionState': 'transitioning',
+                    'stationary': True,
+                    'linearVelocityMps': 0.0,
+                    'angularVelocityRadps': 0.0,
+                    'hardwareInhibited': False,
+                    'faultReason': None,
                 }
-                w2.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'switch_mode', 'requestId': 'sw_to', 'controlEpoch': ep2, 'targetMode': 'autonomous',
-                }).encode('utf-8')))
+                w2.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'switch_mode',
+                                'requestId': 'sw_to',
+                                'controlEpoch': ep2,
+                                'targetMode': 'autonomous',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w2.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r2)
@@ -877,7 +1056,12 @@ def test_server_startup_manual_retry_loops_and_serve_forever(tmp_path, monkeypat
 
     async def _run_manual_and_loops():
         srv = WebControlGatewayServer(
-            host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=ipc, startup_mode='manual',
+            host='127.0.0.1',
+            port=0,
+            profile='simulation',
+            static_dir=sdir,
+            ipc=ipc,
+            startup_mode='manual',
         )
         await srv.start()
         try:
@@ -891,7 +1075,11 @@ def test_server_startup_manual_retry_loops_and_serve_forever(tmp_path, monkeypat
 
         # Exercise _serve_forever with immediate stop signal
         srv2 = WebControlGatewayServer(
-            host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=FakeIpc(),
+            host='127.0.0.1',
+            port=0,
+            profile='simulation',
+            static_dir=sdir,
+            ipc=FakeIpc(),
         )
         loop = asyncio.get_running_loop()
         orig_add = loop.add_signal_handler
@@ -926,7 +1114,12 @@ def test_server_startup_manual_retry_loops_and_serve_forever(tmp_path, monkeypat
         ipc3 = FakeIpc()
         ipc3.mode = 'manual'
         srv3 = WebControlGatewayServer(
-            host='127.0.0.1', port=0, profile='simulation', static_dir=sdir, ipc=ipc3, startup_mode='manual',
+            host='127.0.0.1',
+            port=0,
+            profile='simulation',
+            static_dir=sdir,
+            ipc=ipc3,
+            startup_mode='manual',
         )
         await srv3.start()
         try:
@@ -944,9 +1137,19 @@ def test_server_startup_manual_retry_loops_and_serve_forever(tmp_path, monkeypat
                         ep3 = f['controlEpoch']
                         break
                 ipc3.request_mode = lambda m: {'ok': False, 'unavailable': True}
-                w3.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'switch_mode', 'requestId': 'k2', 'controlEpoch': ep3, 'targetMode': 'autonomous',
-                }).encode('utf-8')))
+                w3.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'switch_mode',
+                                'requestId': 'k2',
+                                'controlEpoch': ep3,
+                                'targetMode': 'autonomous',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w3.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r3)
@@ -956,9 +1159,19 @@ def test_server_startup_manual_retry_loops_and_serve_forever(tmp_path, monkeypat
                         break
                 ipc3.request_mode = lambda m: {'ok': True, 'accepted': True, 'transitionState': 'transitioning'}
                 ipc3.get_gate_state = lambda: {'ok': False, 'unavailable': True}
-                w3.write(_mask_ws_frame(0x1, json.dumps({
-                    'type': 'switch_mode', 'requestId': 'k3', 'controlEpoch': ep3, 'targetMode': 'autonomous',
-                }).encode('utf-8')))
+                w3.write(
+                    _mask_ws_frame(
+                        0x1,
+                        json.dumps(
+                            {
+                                'type': 'switch_mode',
+                                'requestId': 'k3',
+                                'controlEpoch': ep3,
+                                'targetMode': 'autonomous',
+                            }
+                        ).encode('utf-8'),
+                    )
+                )
                 await w3.drain()
                 while True:
                     _, pl = await _read_server_ws_frame(r3)
@@ -973,7 +1186,3 @@ def test_server_startup_manual_retry_loops_and_serve_forever(tmp_path, monkeypat
 
     asyncio.run(_run_manual_and_loops())
     assert main(['--help']) == 0
-
-
-
-

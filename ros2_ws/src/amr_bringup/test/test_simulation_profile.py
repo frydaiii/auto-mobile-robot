@@ -30,11 +30,13 @@ def test_simulation_profile_launch_installs_opt_in_receiver(tmp_path):
     directory = tmp_path / 'profile'
     directory.mkdir(mode=0o700)
     context = LaunchContext()
-    context.launch_configurations.update({
-        'gui': 'false', 'runtime_dir': str(directory),
-        'hardware_config': str(Path(get_package_share_directory('amr_bringup')) /
-                               'config/hardware.yaml'),
-    })
+    context.launch_configurations.update(
+        {
+            'gui': 'false',
+            'runtime_dir': str(directory),
+            'hardware_config': str(Path(get_package_share_directory('amr_bringup')) / 'config/hardware.yaml'),
+        }
+    )
     descriptions = module.launch_setup(context)
     assert len(descriptions) >= 4
     executable = Path(get_package_prefix('amr_bringup')) / 'lib/amr_bringup/simulation_profile'
@@ -101,10 +103,12 @@ def test_simulation_profile_reclaims_only_an_owned_inactive_socket(tmp_path):
 def test_simulation_profile_rejects_untrusted_capture_shape():
     from amr_bringup.simulation_profile_node import parse_observation
 
-    invalid = ('sample epoch imu 1 100 90 imu_link 0 0 inf 0 0 9.81',
-               'sample epoch lidar 1 100 90 lidar_link 0 0.1 0.15 3',
-               'sample epoch wheel_feedback 1 100 90 base_link 0 0 0',
-               'sample epoch imu 1 100 x imu_link 0 0 0 0 0 9.81')
+    invalid = (
+        'sample epoch imu 1 100 90 imu_link 0 0 inf 0 0 9.81',
+        'sample epoch lidar 1 100 90 lidar_link 0 0.1 0.15 3',
+        'sample epoch wheel_feedback 1 100 90 base_link 0 0 0',
+        'sample epoch imu 1 100 x imu_link 0 0 0 0 0 9.81',
+    )
     for packet in invalid:
         with pytest.raises(ValueError):
             parse_observation(packet)
@@ -121,8 +125,7 @@ def endpoints(tmp_path):
     native_server.listen()
     coordinator, coordinator_node = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     coordinator.settimeout(1)
-    rclpy.init(args=['--ros-args', '-p', f'runtime_dir:={directory}',
-                     '-p', 'require_bumpers:=false'])
+    rclpy.init(args=['--ros-args', '-p', f'runtime_dir:={directory}', '-p', 'require_bumpers:=false'])
     profile = None
     try:
         profile = SimulationProfile(coordinator_node)
@@ -172,12 +175,19 @@ def open_receiver(profile, receiver):
 
 
 def drive_request(state, mode, sequence, **authorization):
-    return {'op': 'drive', 'command': {
-        'gate_epoch': state['gate_epoch'], 'mode_generation': state['generation'],
-        'source_mode': mode, 'sequence': sequence,
-        'valid_until_ns': monotonic_ns() + 300_000_000, 'linear': 0.1, 'angular': 0.0,
-        **authorization,
-    }}
+    return {
+        'op': 'drive',
+        'command': {
+            'gate_epoch': state['gate_epoch'],
+            'mode_generation': state['generation'],
+            'source_mode': mode,
+            'sequence': sequence,
+            'valid_until_ns': monotonic_ns() + 300_000_000,
+            'linear': 0.1,
+            'angular': 0.0,
+            **authorization,
+        },
+    }
 
 
 def test_simulation_profile_operator_and_coordinator_keep_distinct_authority(endpoints):
@@ -198,17 +208,21 @@ def test_simulation_profile_operator_and_coordinator_keep_distinct_authority(end
     assert mode['mode'] == 'autonomous'
     assert mode['generation'] == 1
     fault = mode['fault']
-    assert dispatch(profile, coordinator, {'op': 'ack', 'epoch': mode['gate_epoch'],
-                                           'fault_id': fault['fault_id']})['accepted']
+    assert dispatch(profile, coordinator, {'op': 'ack', 'epoch': mode['gate_epoch'], 'fault_id': fault['fault_id']})[
+        'accepted'
+    ]
     request = {
-        'request_id': 'operator-approved', 'session_id': 'session',
-        'gate_epoch': mode['gate_epoch'], 'mode_generation': mode['generation'],
-        'fault_id': fault['fault_id'], 'fault_revision': fault['revision'],
-        'authorization_id': 'permit', 'localization_valid': True,
+        'request_id': 'operator-approved',
+        'session_id': 'session',
+        'gate_epoch': mode['gate_epoch'],
+        'mode_generation': mode['generation'],
+        'fault_id': fault['fault_id'],
+        'fault_revision': fault['revision'],
+        'authorization_id': 'permit',
+        'localization_valid': True,
         'valid_until_ns': monotonic_ns() + 1_000_000_000,
     }
-    assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {
-        'disposition': 'accepted'}
+    assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {'disposition': 'accepted'}
     command = drive_request(mode, 'autonomous', 1, session_id='session', authorization_id='permit')
     assert not operator_call(endpoints, command)['accepted']
     assert dispatch(profile, coordinator, command)['accepted']
@@ -217,8 +231,7 @@ def test_simulation_profile_operator_and_coordinator_keep_distinct_authority(end
     assert dispatch(profile, coordinator, {'op': 'state'})['state'] == 'stopped'
     receiver.close()
     assert not operator_call(endpoints, {'op': 'state'})['receiver_bound']
-    assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {
-        'disposition': 'ineligible'}
+    assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {'disposition': 'ineligible'}
 
 
 def test_simulation_profile_publishes_observations_and_honors_bumper(endpoints):
@@ -226,17 +239,20 @@ def test_simulation_profile_publishes_observations_and_honors_bumper(endpoints):
     peer = rclpy.create_node('simulation_profile_test')
     observations = []
     status = []
-    output = peer.create_subscription(String, '/simulation_profile/observation',
-                                      lambda msg: observations.append(json.loads(msg.data)),
-                                      qos_profile_sensor_data)
-    health = peer.create_subscription(String, '/simulation_profile/status',
-                                      lambda msg: status.append(json.loads(msg.data)), 1)
+    output = peer.create_subscription(
+        String,
+        '/simulation_profile/observation',
+        lambda msg: observations.append(json.loads(msg.data)),
+        qos_profile_sensor_data,
+    )
+    health = peer.create_subscription(
+        String, '/simulation_profile/status', lambda msg: status.append(json.loads(msg.data)), 1
+    )
     bumper = peer.create_publisher(Bool, '/bumper/center', qos_profile_sensor_data)
     try:
         limit = monotonic() + 2
         while monotonic() < limit:
-            if (bumper.get_subscription_count() and output.get_publisher_count()
-                    and health.get_publisher_count()):
+            if bumper.get_subscription_count() and output.get_publisher_count() and health.get_publisher_count():
                 break
             rclpy.spin_once(peer, timeout_sec=0.01)
         assert bumper.get_subscription_count() == 1
@@ -305,7 +321,8 @@ def test_simulation_profile_pushes_inhibition_and_retains_it_for_resync(endpoint
     peer = rclpy.create_node('simulation_fault_test')
     events = []
     subscription = peer.create_subscription(
-        String, '/simulation_profile/fault', lambda msg: events.append(json.loads(msg.data)), 16)
+        String, '/simulation_profile/fault', lambda msg: events.append(json.loads(msg.data)), 16
+    )
     try:
         limit = monotonic() + 2
         while subscription.get_publisher_count() == 0 and monotonic() < limit:
@@ -318,17 +335,21 @@ def test_simulation_profile_pushes_inhibition_and_retains_it_for_resync(endpoint
         profile.tick()
         state = dispatch(profile, coordinator, {'op': 'state'})
         boot = state['fault']
-        assert dispatch(profile, coordinator, {'op': 'ack', 'epoch': state['gate_epoch'],
-                                               'fault_id': boot['fault_id']})['accepted']
+        assert dispatch(
+            profile, coordinator, {'op': 'ack', 'epoch': state['gate_epoch'], 'fault_id': boot['fault_id']}
+        )['accepted']
         request = {
-            'request_id': 'approved-resume', 'session_id': 'session',
-            'gate_epoch': state['gate_epoch'], 'mode_generation': state['generation'],
-            'fault_id': boot['fault_id'], 'fault_revision': boot['revision'],
-            'authorization_id': 'auth', 'localization_valid': True,
+            'request_id': 'approved-resume',
+            'session_id': 'session',
+            'gate_epoch': state['gate_epoch'],
+            'mode_generation': state['generation'],
+            'fault_id': boot['fault_id'],
+            'fault_revision': boot['revision'],
+            'authorization_id': 'auth',
+            'localization_valid': True,
             'valid_until_ns': monotonic_ns() + 1_000_000_000,
         }
-        assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {
-            'disposition': 'accepted'}
+        assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {'disposition': 'accepted'}
         now = monotonic_ns()
         receiver.send(f'sample native imu {now} {now} {now} imu_link 0 0 0'.encode())
         profile.tick()
@@ -342,18 +363,20 @@ def test_simulation_profile_pushes_inhibition_and_retains_it_for_resync(endpoint
         resync = dispatch(profile, coordinator, {'op': 'state'})
         assert resync['pending'] == pushed[0]
         assert 'imu' in resync['pending']['cause']
-        assert dispatch(profile, coordinator, {'op': 'ack', 'epoch': state['gate_epoch'],
-                                               'fault_id': pushed[0]['fault_id']})['accepted']
+        assert dispatch(
+            profile, coordinator, {'op': 'ack', 'epoch': state['gate_epoch'], 'fault_id': pushed[0]['fault_id']}
+        )['accepted']
         assert dispatch(profile, coordinator, {'op': 'state'})['pending'] is None
         for packet in sample_packets():
             receiver.send(packet.encode())
         latest = dispatch(profile, coordinator, {'op': 'state'})
-        request.update(request_id='another-approved-resume',
-                       mode_generation=latest['generation'],
-                       fault_id=latest['fault']['fault_id'],
-                       fault_revision=latest['fault']['revision'])
-        assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {
-            'disposition': 'accepted'}
+        request.update(
+            request_id='another-approved-resume',
+            mode_generation=latest['generation'],
+            fault_id=latest['fault']['fault_id'],
+            fault_revision=latest['fault']['revision'],
+        )
+        assert dispatch(profile, coordinator, {'op': 'resume', 'request': request}) == {'disposition': 'accepted'}
         now = monotonic_ns()
         receiver.send(f'sample native imu {now} {now} {now} imu_link 0 0 0'.encode())
         profile.tick()
@@ -392,24 +415,25 @@ def test_simulation_profile_cli_surfaces_unavailable_endpoint(tmp_path):
     assert error.value.code == 1
 
 
-@pytest.mark.skipif(os.environ.get('AMR_U1_LIVE') != '1',
-                    reason='set AMR_U1_LIVE=1 for headless Gazebo integration')
+@pytest.mark.skipif(os.environ.get('AMR_U1_LIVE') != '1', reason='set AMR_U1_LIVE=1 for headless Gazebo integration')
 def test_simulation_profile_launches_and_switches_with_live_feedback(tmp_path):
     from amr_bringup.simulation_operator import operate
 
     directory = tmp_path / 'profile'
     directory.mkdir(mode=0o700)
     control = str(directory / 'operator.sock')
-    env = {**os.environ, 'GZ_PARTITION': f'u1-launch-test-{os.getpid()}',
-           'GZ_HOMEDIR': str(directory)}
+    env = {**os.environ, 'GZ_PARTITION': f'u1-launch-test-{os.getpid()}', 'GZ_HOMEDIR': str(directory)}
     with (directory / 'launch.log').open('w') as log:
-        with Popen(['ros2', 'launch', 'amr_bringup', 'simulation_profiles.launch.py',
-                    f'runtime_dir:={directory}'], env=env, stdout=log, stderr=log) as launch:
+        with Popen(
+            ['ros2', 'launch', 'amr_bringup', 'simulation_profiles.launch.py', f'runtime_dir:={directory}'],
+            env=env,
+            stdout=log,
+            stderr=log,
+        ) as launch:
             try:
                 state = wait_for_profile(launch, control, operate)
                 assert state['mode'] == 'manual'
-                assert operate(control, {'op': 'mode', 'mode': 'autonomous'}) == {
-                    'accepted': True}
+                assert operate(control, {'op': 'mode', 'mode': 'autonomous'}) == {'accepted': True}
                 deadline = monotonic() + 2
                 while monotonic() < deadline:
                     state = operate(control, {'op': 'state'})
@@ -441,8 +465,9 @@ def wait_for_profile(launch, control, operate):
     pytest.fail(f'live mode profile never reported ready: {last}')
 
 
-@pytest.mark.skipif(os.environ.get('AMR_U1_LIVE') != '1',
-                    reason='set AMR_U1_LIVE=1 for isolated target-laptop Gazebo evidence')
+@pytest.mark.skipif(
+    os.environ.get('AMR_U1_LIVE') != '1', reason='set AMR_U1_LIVE=1 for isolated target-laptop Gazebo evidence'
+)
 def test_simulation_profile_applies_receiver_stop_after_gate_loss(tmp_path):
     """Exercise the actual Gazebo receiver using an isolated gate fixture."""
     directory = tmp_path / 'profile'
@@ -454,15 +479,37 @@ def test_simulation_profile_applies_receiver_stop_after_gate_loss(tmp_path):
     robot = directory / 'robot.urdf'
     robot.write_text(module.robot_description(module.load_hardware(), directory))
     with (directory / 'gazebo.log').open('w') as log:
-        sim = Popen(['gz', 'sim', '-s', '-r', '--headless-rendering', str(world)],
-                    env=env, stdout=log, stderr=log)
+        sim = Popen(['gz', 'sim', '-s', '-r', '--headless-rendering', str(world)], env=env, stdout=log, stderr=log)
         try:
-            run(['ros2', 'run', 'ros_gz_sim', 'create', '-world', 'indoor',
-                 '-name', 'amr', '-file', str(robot), '-x', '-2', '-y', '-2', '-z', '0.01'],
-                env=env, check=True, timeout=25, stdout=log, stderr=log)
+            run(
+                [
+                    'ros2',
+                    'run',
+                    'ros_gz_sim',
+                    'create',
+                    '-world',
+                    'indoor',
+                    '-name',
+                    'amr',
+                    '-file',
+                    str(robot),
+                    '-x',
+                    '-2',
+                    '-y',
+                    '-2',
+                    '-z',
+                    '0.01',
+                ],
+                env=env,
+                check=True,
+                timeout=25,
+                stdout=log,
+                stderr=log,
+            )
             # Rendering setup can stall the world before the first scan.
-            run(['gz', 'topic', '-e', '-t', '/scan', '-n', '1'], env=env,
-                check=True, timeout=25, stdout=log, stderr=log)
+            run(
+                ['gz', 'topic', '-e', '-t', '/scan', '-n', '1'], env=env, check=True, timeout=25, stdout=log, stderr=log
+            )
             exercise_receiver(path)
             exercise_receiver_after_kill(path)
             exercise_profile_replacement(directory, env)

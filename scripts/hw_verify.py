@@ -206,8 +206,7 @@ def check_imu(client) -> CheckResult:
             name="mpu6050_imu",
             passed=True,
             summary=(
-                f"MPU-6050 OK (|a|={norm:.2f} m/s^2, az={az:.2f}, "
-                f"gz={reply.get('gz', 0.0):.3f} rad/s{bias_note})"
+                f"MPU-6050 OK (|a|={norm:.2f} m/s^2, az={az:.2f}, gz={reply.get('gz', 0.0):.3f} rad/s{bias_note})"
             ),
             details=reply,
         )

@@ -1,4 +1,5 @@
 """Zero-dependency stdlib asyncio HTTP/1.1 + RFC 6455 WebSocket gateway & CLI (`C-UI-01`, `C-UI-02`, `C-RUN-01`)."""
+
 from __future__ import annotations
 
 import argparse
@@ -331,10 +332,7 @@ class WebControlGatewayServer:
         self._gate_state = gate_state if isinstance(gate_state, dict) else {'ok': False}
 
         if not self._startup_mode_applied and self._gate_state.get('ok'):
-            if (
-                self._gate_state.get('mode') == self.startup_mode
-                and self._gate_state.get('transitionState') == 'idle'
-            ):
+            if self._gate_state.get('mode') == self.startup_mode and self._gate_state.get('transitionState') == 'idle':
                 self._startup_mode_applied = True
             else:
                 if self.startup_mode == 'autonomous':
@@ -408,14 +406,12 @@ class WebControlGatewayServer:
         )
         ctrl_frame = None
         if holder is not None:
-            ctrl_snap = personalize_status_snapshot(
-                base_snap, holder_session_id=holder, for_session_id=holder
-            )
+            ctrl_snap = personalize_status_snapshot(base_snap, holder_session_id=holder, for_session_id=holder)
             ctrl_frame = encode_ws_frame(
                 0x1,
-                json.dumps(
-                    {'type': 'status', 'data': ctrl_snap}, allow_nan=False, separators=(',', ':')
-                ).encode('utf-8'),
+                json.dumps({'type': 'status', 'data': ctrl_snap}, allow_nan=False, separators=(',', ':')).encode(
+                    'utf-8'
+                ),
             )
         for session in clients:
             is_ctrl = holder is not None and session.client_session_id == holder
@@ -550,12 +546,8 @@ class WebControlGatewayServer:
                     return
                 if self._gate_state.get('transitionState') == 'idle' and self._gate_state.get('mode') == target_mode:
                     break
-                if (
-                    self._gate_state.get('transitionState') == 'faulted'
-                    or (
-                        self._gate_state.get('transitionState') == 'idle'
-                        and self._gate_state.get('mode') != target_mode
-                    )
+                if self._gate_state.get('transitionState') == 'faulted' or (
+                    self._gate_state.get('transitionState') == 'idle' and self._gate_state.get('mode') != target_mode
                 ):
                     outcome = self.coordinator.finish_mode_switch(
                         request_id, target_mode, accepted=False, code='HARDWARE_INHIBITED'
@@ -801,8 +793,11 @@ class WebControlGatewayServer:
                     self._send_json(
                         session,
                         make_command_result(
-                            request_id='', action='invalid_frame', accepted=False,
-                            control_epoch=self.coordinator.control_epoch, code='INVALID_PAYLOAD',
+                            request_id='',
+                            action='invalid_frame',
+                            accepted=False,
+                            control_epoch=self.coordinator.control_epoch,
+                            code='INVALID_PAYLOAD',
                         ),
                     )
                     session.enqueue(encode_ws_frame(0x8, struct.pack('!H', 1009)), is_controller=True)
@@ -821,8 +816,11 @@ class WebControlGatewayServer:
                     self._send_json(
                         session,
                         make_command_result(
-                            request_id='', action='invalid_frame', accepted=False,
-                            control_epoch=self.coordinator.control_epoch, code='INVALID_PAYLOAD',
+                            request_id='',
+                            action='invalid_frame',
+                            accepted=False,
+                            control_epoch=self.coordinator.control_epoch,
+                            code='INVALID_PAYLOAD',
                         ),
                     )
                     continue
@@ -832,8 +830,11 @@ class WebControlGatewayServer:
                     self._send_json(
                         session,
                         make_command_result(
-                            request_id='', action='invalid_frame', accepted=False,
-                            control_epoch=self.coordinator.control_epoch, code='INVALID_PAYLOAD',
+                            request_id='',
+                            action='invalid_frame',
+                            accepted=False,
+                            control_epoch=self.coordinator.control_epoch,
+                            code='INVALID_PAYLOAD',
                         ),
                     )
                     continue

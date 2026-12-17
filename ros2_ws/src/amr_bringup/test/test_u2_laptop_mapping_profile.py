@@ -1,4 +1,5 @@
 """TDD tests for U2 operator boundary, C2 profile composition, and C7 1.1 compatibility (Step 14)."""
+
 import os
 from pathlib import Path
 
@@ -181,12 +182,20 @@ def test_operator_and_readonly_ipc_cli_and_service_main(tmp_path):
     # Verify runnable service entry point starts stopped and exits cleanly with --once.
     rt_main = tmp_path / 'rt_m'
     rt_main.mkdir(mode=0o700)
-    assert service_main([
-        '--runtime-dir', str(rt_main),
-        '--map-root', str(tmp_path / 'maps_m'),
-        '--profile-id', 'simulation',
-        '--once',
-    ]) == 0
+    assert (
+        service_main(
+            [
+                '--runtime-dir',
+                str(rt_main),
+                '--map-root',
+                str(tmp_path / 'maps_m'),
+                '--profile-id',
+                'simulation',
+                '--once',
+            ]
+        )
+        == 0
+    )
 
 
 def test_laptop_mapping_launch_description_validates_private_runtime_dir(tmp_path):
@@ -213,12 +222,14 @@ def test_laptop_mapping_launch_description_validates_private_runtime_dir(tmp_pat
     assert mod.validate_runtime_dir(secure) == secure
 
     ctx = LaunchContext()
-    ctx.launch_configurations.update({
-        'runtime_dir': str(secure),
-        'map_root': str(tmp_path / 'maps'),
-        'profile_id': 'simulation',
-        'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
-    })
+    ctx.launch_configurations.update(
+        {
+            'runtime_dir': str(secure),
+            'map_root': str(tmp_path / 'maps'),
+            'profile_id': 'simulation',
+            'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
+        }
+    )
     nodes = mod.launch_setup(ctx)
     assert len(nodes) == 1
 
@@ -240,12 +251,25 @@ def test_step_once_live_pipeline_consumes_observations_drives_gate_and_checkpoin
     def push(ranges, left_pos=0.0, right_pos=0.0, vel=0.0):
         seq[0] += 1
         s = seq[0]
-        adapter.accept(Observation(adapter.epoch, 'wheel_feedback', s, now[0], 'base_link',
-                                   WheelFeedback(left_pos, right_pos, vel, vel), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'imu', s, now[0], 'imu_link',
-                                   Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'lidar', s, now[0], 'lidar_link',
-                                   Lidar(-pi, pi / 4.0, 0.15, 3.0, ranges), now[0]))
+        adapter.accept(
+            Observation(
+                adapter.epoch,
+                'wheel_feedback',
+                s,
+                now[0],
+                'base_link',
+                WheelFeedback(left_pos, right_pos, vel, vel),
+                now[0],
+            )
+        )
+        adapter.accept(
+            Observation(adapter.epoch, 'imu', s, now[0], 'imu_link', Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0])
+        )
+        adapter.accept(
+            Observation(
+                adapter.epoch, 'lidar', s, now[0], 'lidar_link', Lidar(-pi, pi / 4.0, 0.15, 3.0, ranges), now[0]
+            )
+        )
 
     push((1.5,) * 8)
     assert gate.request_mode('autonomous')
@@ -313,10 +337,14 @@ def test_step_once_live_charging_return_relocalizes_automatically_without_ground
     def push_stationary_scan():
         seq[0] += 1
         s = seq[0]
-        adapter.accept(Observation(adapter.epoch, 'wheel_feedback', s, now[0], 'base_link',
-                                   WheelFeedback(0.0, 0.0, 0.0, 0.0), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'imu', s, now[0], 'imu_link',
-                                   Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]))
+        adapter.accept(
+            Observation(
+                adapter.epoch, 'wheel_feedback', s, now[0], 'base_link', WheelFeedback(0.0, 0.0, 0.0, 0.0), now[0]
+            )
+        )
+        adapter.accept(
+            Observation(adapter.epoch, 'imu', s, now[0], 'imu_link', Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0])
+        )
         scan = _simulate_room_scan(room, true_x, true_y, true_yaw)
         adapter.accept(Observation(adapter.epoch, 'lidar', s, now[0], 'lidar_link', scan, now[0]))
 
@@ -347,6 +375,7 @@ def test_step_once_live_charging_return_relocalizes_automatically_without_ground
             for x in range(17, 23):
                 cells[y * room_for_map.width + x] = -1
         from dataclasses import replace as dc_replace
+
         room_for_map = dc_replace(room_for_map, cells=tuple(cells))
         svc.backend.ingest_ros_map(map_id=map_id, grid=room_for_map, pose=None, observed_at_ns=now[0])
         svc.handle_operator_payload({'requestId': 'c2', 'command': 'start'})
@@ -409,27 +438,31 @@ def test_ros_occupancy_grid_conversion_and_launch_with_slam(tmp_path):
     secure = tmp_path / 'secure_slam'
     secure.mkdir(mode=0o700)
     ctx = LaunchContext()
-    ctx.launch_configurations.update({
-        'runtime_dir': str(secure),
-        'map_root': str(tmp_path / 'maps_slam'),
-        'profile_id': 'simulation',
-        'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
-        'with_slam': 'true',
-    })
+    ctx.launch_configurations.update(
+        {
+            'runtime_dir': str(secure),
+            'map_root': str(tmp_path / 'maps_slam'),
+            'profile_id': 'simulation',
+            'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
+            'with_slam': 'true',
+        }
+    )
     nodes = mod.launch_setup(ctx)
     assert len(nodes) == 2
 
     ctx_all = LaunchContext()
-    ctx_all.launch_configurations.update({
-        'runtime_dir': str(secure),
-        'map_root': str(tmp_path / 'maps_all'),
-        'profile_id': 'simulation',
-        'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
-        'with_sim': 'true',
-        'with_slam': 'true',
-        'rviz': 'true',
-        'gui': 'false',
-    })
+    ctx_all.launch_configurations.update(
+        {
+            'runtime_dir': str(secure),
+            'map_root': str(tmp_path / 'maps_all'),
+            'profile_id': 'simulation',
+            'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
+            'with_sim': 'true',
+            'with_slam': 'true',
+            'rviz': 'true',
+            'gui': 'false',
+        }
+    )
     assert len(mod.launch_setup(ctx_all)) == 4
 
 
@@ -498,6 +531,7 @@ def test_observation_deserialization_and_remote_simulation_gate(tmp_path):
 
     stop_srv = [False]
     with OperatorRequests(rt / 'coordinator.sock', os.getuid()) as server:
+
         def pump():
             while not stop_srv[0]:
                 server.poll(handle)
@@ -648,11 +682,21 @@ def test_ros_bridge_subscription_mode_and_main_with_ros_args(tmp_path):
 
     rt_ros = tmp_path / 'rt_ros_main'
     rt_ros.mkdir(mode=0o700)
-    assert service_main([
-        '--runtime-dir', str(rt_ros),
-        '--map-root', str(tmp_path / 'maps_ros_main'),
-        '--profile-id', 'simulation',
-        '--use-ros',
-        '--once',
-        '--ros-args', '-r', '__node:=laptop_mapping',
-    ]) == 0
+    assert (
+        service_main(
+            [
+                '--runtime-dir',
+                str(rt_ros),
+                '--map-root',
+                str(tmp_path / 'maps_ros_main'),
+                '--profile-id',
+                'simulation',
+                '--use-ros',
+                '--once',
+                '--ros-args',
+                '-r',
+                '__node:=laptop_mapping',
+            ]
+        )
+        == 0
+    )

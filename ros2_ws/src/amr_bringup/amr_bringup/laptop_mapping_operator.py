@@ -1,4 +1,5 @@
 """Operator CLI for U2 laptop mapping (C7 1.1 with additive chargingIntent)."""
+
 from argparse import ArgumentParser
 import json
 import socket

@@ -1,4 +1,5 @@
 """Opt-in U2 laptop mapping launch description with private runtime and map store validation."""
+
 import os
 from pathlib import Path
 
@@ -48,10 +49,14 @@ def launch_setup(context):
             executable='laptop_mapping',
             name='laptop_mapping',
             arguments=[
-                '--runtime-dir', str(runtime),
-                '--map-root', map_root,
-                '--profile-id', profile_id,
-                '--config', config_file,
+                '--runtime-dir',
+                str(runtime),
+                '--map-root',
+                map_root,
+                '--profile-id',
+                profile_id,
+                '--config',
+                config_file,
                 '--use-ros',
             ],
             output='screen',
@@ -110,12 +115,18 @@ def launch_setup(context):
                 executable='amr_web_gateway',
                 name='amr_web_gateway',
                 arguments=[
-                    '--host', web_host,
-                    '--port', web_port,
-                    '--profile', profile_id,
-                    '--runtime-dir', str(runtime),
-                    '--static-dir', web_static_dir,
-                    '--startup-mode', 'autonomous',
+                    '--host',
+                    web_host,
+                    '--port',
+                    web_port,
+                    '--profile',
+                    profile_id,
+                    '--runtime-dir',
+                    str(runtime),
+                    '--static-dir',
+                    web_static_dir,
+                    '--startup-mode',
+                    'autonomous',
                 ],
                 additional_env={'ROS_AUTOMATIC_DISCOVERY_RANGE': 'LOCALHOST'},
                 output='screen',
@@ -128,20 +139,22 @@ def generate_launch_description() -> LaunchDescription:
     default_config = str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml')
     default_nav2_params = str(Path(__file__).resolve().parents[1] / 'config' / 'nav2_planner.yaml')
     default_web_static = str(Path(__file__).resolve().parents[1] / 'web_static')
-    return LaunchDescription([
-        DeclareLaunchArgument('runtime_dir', description='Owner-only runtime IPC directory'),
-        DeclareLaunchArgument('map_root', description='Owner-only durable map store directory'),
-        DeclareLaunchArgument('profile_id', default_value='simulation', choices=['simulation', 'physical']),
-        DeclareLaunchArgument('config_file', default_value=default_config),
-        DeclareLaunchArgument('nav2_params_file', default_value=default_nav2_params),
-        DeclareLaunchArgument('gui', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('with_sim', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('with_slam', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('with_nav2_planner', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('with_web_gateway', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
-        DeclareLaunchArgument('web_port', default_value='8080'),
-        DeclareLaunchArgument('web_static_dir', default_value=default_web_static),
-        OpaqueFunction(function=launch_setup),
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument('runtime_dir', description='Owner-only runtime IPC directory'),
+            DeclareLaunchArgument('map_root', description='Owner-only durable map store directory'),
+            DeclareLaunchArgument('profile_id', default_value='simulation', choices=['simulation', 'physical']),
+            DeclareLaunchArgument('config_file', default_value=default_config),
+            DeclareLaunchArgument('nav2_params_file', default_value=default_nav2_params),
+            DeclareLaunchArgument('gui', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('with_sim', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('with_slam', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('with_nav2_planner', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('with_web_gateway', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
+            DeclareLaunchArgument('web_port', default_value='8080'),
+            DeclareLaunchArgument('web_static_dir', default_value=default_web_static),
+            OpaqueFunction(function=launch_setup),
+        ]
+    )

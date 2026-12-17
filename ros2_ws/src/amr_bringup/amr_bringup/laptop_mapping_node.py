@@ -1,4 +1,5 @@
 """U2 laptop mapping runtime service, C2 profile composition, and separated local IPC."""
+
 from argparse import ArgumentParser
 import base64
 from dataclasses import asdict
@@ -268,7 +269,7 @@ class StreamedMapServer:
                 state.expected_len = length
             if state.expected_len is None or len(state.in_buf) < 4 + state.expected_len:
                 return True
-            body = bytes(state.in_buf[4:4 + state.expected_len])
+            body = bytes(state.in_buf[4 : 4 + state.expected_len])
             state.in_buf.clear()
             state.handled = True
             try:
@@ -286,7 +287,7 @@ class StreamedMapServer:
 
         if state.out_view is not None:
             try:
-                sent = peer.send(state.out_view[state.out_offset:])
+                sent = peer.send(state.out_view[state.out_offset :])
             except BlockingIOError:
                 return True
             except OSError:
@@ -618,11 +619,7 @@ class LaptopMappingService:
         planner_cfg = cfg.get('planner', {}) if isinstance(cfg.get('planner'), dict) else {}
         self._planner_backend = str(planner_cfg.get('backend', 'bfs'))
         self._owned_global_planner = False
-        if (
-            global_planner is None
-            and slam_bridge is not None
-            and self._planner_backend == 'nav2_navfn'
-        ):
+        if global_planner is None and slam_bridge is not None and self._planner_backend == 'nav2_navfn':
             global_planner = Nav2PlannerClient(
                 slam_bridge.node,
                 action_name=str(planner_cfg.get('action_name', '/compute_path_to_pose')),
@@ -957,11 +954,13 @@ class LaptopMappingService:
             return {'ok': False, 'error': 'read-only endpoint permits status only'}
         cmd = payload.get('command', '')
         if cmd not in ('status', 'inspect-map'):
-            return asdict(CommandAcknowledgement(
-                requestId=str(payload.get('requestId') or 'invalid'),
-                disposition='rejected',
-                reason='read-only endpoint permits status and inspect-map only',
-            ))
+            return asdict(
+                CommandAcknowledgement(
+                    requestId=str(payload.get('requestId') or 'invalid'),
+                    disposition='rejected',
+                    reason='read-only endpoint permits status and inspect-map only',
+                )
+            )
         return self.handle_operator_payload(payload)
 
     def handle_operator_payload(self, payload: dict) -> dict:

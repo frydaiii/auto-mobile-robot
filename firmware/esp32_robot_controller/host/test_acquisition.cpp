@@ -1,10 +1,16 @@
 #include "acquisition.hpp"
 #include "motor_protocol.hpp"
 
-#include <cstdio>
 #include <cmath>
+#include <cstdio>
 
-#define check(condition) do { if (!(condition)) { std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition); return 1; } } while (false)
+#define check(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition);                                     \
+            return 1;                                                                                        \
+        }                                                                                                    \
+    } while (false)
 
 static std::array<std::uint8_t, 47> packet(unsigned start, unsigned end) {
     std::array<std::uint8_t, 47> raw{0x54, 0x2c};
@@ -27,14 +33,17 @@ int main() {
     check(corrupt.back() == 0x78);
     corrupt.back() ^= 2;
     LidarReceiver lidar;
-    for (auto b : corrupt) check(!lidar.push(b));
+    for (auto b : corrupt)
+        check(!lidar.push(b));
     for (unsigned revolution = 0; revolution < 2; ++revolution) {
         for (unsigned angle = 0; angle < 36000; angle += 1200) {
             bool complete = false;
-            for (auto b : packet(angle, angle + 1100)) complete |= lidar.push(b);
+            for (auto b : packet(angle, angle + 1100))
+                complete |= lidar.push(b);
             if (revolution && angle == 0) {
                 check(complete && lidar.scan()[0] == 1000 && lidar.scan()[359] == 1000);
-            } else check(!complete);
+            } else
+                check(!complete);
         }
     }
 

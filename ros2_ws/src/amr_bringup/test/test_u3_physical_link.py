@@ -3,13 +3,19 @@ from pathlib import Path
 import pytest
 
 from amr_bringup.physical_link import (
-    HEADER, TAG_SIZE, ClientHandshake, Frame, Kind, ProtocolError, decode, encode,
+    HEADER,
+    TAG_SIZE,
+    ClientHandshake,
+    Frame,
+    Kind,
+    ProtocolError,
+    decode,
+    encode,
 )
 
 KEY = bytes(range(32))
 EPOCH = bytes(range(16))
-GOLDEN = (Path(__file__).resolve().parents[4] /
-          'firmware/esp32_robot_controller/host/wire_vector.txt')
+GOLDEN = Path(__file__).resolve().parents[4] / 'firmware/esp32_robot_controller/host/wire_vector.txt'
 
 
 def test_shared_stop_wire_vector():
@@ -18,12 +24,15 @@ def test_shared_stop_wire_vector():
     assert decode(actual, KEY) == Frame(Kind.STOP, EPOCH, 42, bytes(range(16, 48)))
 
 
-@pytest.mark.parametrize('transform', [
-    lambda wire: wire[:-1],
-    lambda wire: wire + bytes(1200),
-    lambda wire: b'\x20' + wire[1:],
-    lambda wire: wire[:2] + b'\x00\x00' + wire[4:],
-])
+@pytest.mark.parametrize(
+    'transform',
+    [
+        lambda wire: wire[:-1],
+        lambda wire: wire + bytes(1200),
+        lambda wire: b'\x20' + wire[1:],
+        lambda wire: wire[:2] + b'\x00\x00' + wire[4:],
+    ],
+)
 def test_rejects_invalid_frame_shape(transform):
     wire = encode(Kind.STOP, EPOCH, 42, bytes(32), KEY)
     with pytest.raises(ProtocolError):
@@ -42,10 +51,10 @@ def test_handshake_binds_echo_new_epoch_and_key():
     init = decode(client.start(), KEY)
     assert init.payload == b'laptop' + bytes(10) + b'\x00\x01' + b'l' * 16
     with pytest.raises(ProtocolError):
-        client.accept_challenge(encode(Kind.HELLO_CHALLENGE, bytes(16), 0,
-                                     b'\x01' + b'c' * 16 + b'n' * 16 + b'x' * 16, KEY))
-    challenge = encode(Kind.HELLO_CHALLENGE, bytes(16), 0,
-                       b'\x01' + b'c' * 16 + b'n' * 16 + b'l' * 16, KEY)
+        client.accept_challenge(
+            encode(Kind.HELLO_CHALLENGE, bytes(16), 0, b'\x01' + b'c' * 16 + b'n' * 16 + b'x' * 16, KEY)
+        )
+    challenge = encode(Kind.HELLO_CHALLENGE, bytes(16), 0, b'\x01' + b'c' * 16 + b'n' * 16 + b'l' * 16, KEY)
     confirm, session = client.accept_challenge(challenge)
     assert session.connection_epoch == b'e' * 16
     assert decode(confirm, session.key).payload == b'e' * 16 + b'n' * 16
@@ -53,13 +62,16 @@ def test_handshake_binds_echo_new_epoch_and_key():
         client.accept_challenge(challenge)
 
 
-@pytest.mark.parametrize(('epoch', 'sequence', 'payload', 'key'), [
-    (b'short', 1, b'', KEY),
-    (EPOCH, 1, b'', b'short'),
-    (EPOCH, -1, b'', KEY),
-    (EPOCH, 0x100000000, b'', KEY),
-    (EPOCH, 1, bytes(201), KEY),
-])
+@pytest.mark.parametrize(
+    ('epoch', 'sequence', 'payload', 'key'),
+    [
+        (b'short', 1, b'', KEY),
+        (EPOCH, 1, b'', b'short'),
+        (EPOCH, -1, b'', KEY),
+        (EPOCH, 0x100000000, b'', KEY),
+        (EPOCH, 1, bytes(201), KEY),
+    ],
+)
 def test_sender_enforces_control_frame_identity_and_size(epoch, sequence, payload, key):
     with pytest.raises(ProtocolError, match='invalid C3 frame'):
         encode(Kind.STOP, epoch, sequence, payload, key)
@@ -74,12 +86,15 @@ def test_receiver_enforces_known_kind_and_control_size_before_decoding():
         decode(unknown_kind, KEY)
 
 
-@pytest.mark.parametrize(('key', 'identity'), [
-    (b'short', 'valid'),
-    (KEY, ''),
-    (KEY, 'é' * 9),
-    (KEY, 'controller\x00ignored'),
-])
+@pytest.mark.parametrize(
+    ('key', 'identity'),
+    [
+        (b'short', 'valid'),
+        (KEY, ''),
+        (KEY, 'é' * 9),
+        (KEY, 'controller\x00ignored'),
+    ],
+)
 def test_client_identity_rejects_ambiguous_wire_representation(key, identity):
     with pytest.raises(ProtocolError, match='peer configuration'):
         ClientHandshake(key, identity)

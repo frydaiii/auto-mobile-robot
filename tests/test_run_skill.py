@@ -1,4 +1,5 @@
 """Exercise the repository runner in a relocated checkout without starting ROS."""
+
 import os
 from pathlib import Path
 import shutil
@@ -44,8 +45,9 @@ class RunSkillTest(unittest.TestCase):
                 ('keyboard', []),
             ]
             for mode, args in cases:
-                result = subprocess.run(['bash', str(runner), mode, *args],
-                                        cwd='/tmp', env=env, capture_output=True, text=True)
+                result = subprocess.run(
+                    ['bash', str(runner), mode, *args], cwd='/tmp', env=env, capture_output=True, text=True
+                )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(str(workspace), result.stdout)
                 if mode == 'launch':

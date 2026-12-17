@@ -60,7 +60,7 @@ std::string SocketPath(const std::shared_ptr<const sdf::Element> &config)
 {
   return ValidateOwnerOnlySocketPath(config->Get<std::string>("socket", "").first);
 }
-}  // namespace
+} // namespace
 
 class ModeProfile final : public gz::sim::System,
                           public gz::sim::ISystemConfigure,
@@ -129,8 +129,8 @@ public:
       return;
     lastFeedback = info.simTime;
     std::ostringstream data;
-    data << std::setprecision(17) << left->first << ' ' << right->first
-         << ' ' << left->second << ' ' << right->second;
+    data << std::setprecision(17) << left->first << ' ' << right->first << ' ' << left->second
+         << ' ' << right->second;
     RecordSample(0, "wheel_feedback", "base_link", Nanoseconds(info.simTime), data.str());
     PublishOdometry(info, left->first, right->first);
   }
@@ -149,8 +149,8 @@ private:
     sockaddr_un address{};
     address.sun_family = AF_UNIX;
     socketPath.copy(address.sun_path, sizeof(address.sun_path) - 1);
-    if (server < 0 || bind(server, reinterpret_cast<const sockaddr *>(&address),
-                           sizeof(address)) != 0)
+    if (server < 0 ||
+        bind(server, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0)
       throw std::runtime_error("Could not bind the simulation actuator socket");
     socketBound = true;
     if (listen(server, 4) != 0)
@@ -270,15 +270,15 @@ private:
     const bool moving = applied && (drive.first != 0 || drive.second != 0);
     if (applied && (lastApplied.empty() || moving != lastMoving))
     {
-      lastApplied = std::string("applied ") + (moving ? "motion " : "zero ") +
-                    std::to_string(Now());
+      lastApplied =
+          std::string("applied ") + (moving ? "motion " : "zero ") + std::to_string(Now());
       lastMoving = moving;
       Send(lastApplied);
     }
   }
 
-  std::optional<std::pair<double, double>> ReadWheel(
-      const gz::sim::EntityComponentManager &ecm, gz::sim::Entity joint) const
+  std::optional<std::pair<double, double>> ReadWheel(const gz::sim::EntityComponentManager &ecm,
+                                                     gz::sim::Entity joint) const
   {
     const auto *position = ecm.Component<gz::sim::components::JointPosition>(joint);
     const auto *speed = ecm.Component<gz::sim::components::JointVelocity>(joint);
@@ -311,8 +311,8 @@ private:
     Disconnect();
   }
 
-  void RecordSample(std::size_t index, const char *stream, const char *frame,
-                    Integer time, const std::string &data)
+  void RecordSample(std::size_t index, const char *stream, const char *frame, Integer time,
+                    const std::string &data)
   {
     std::lock_guard lock(captureMutex);
     const auto capture = captures.find(time);
@@ -323,8 +323,8 @@ private:
       return;
     ++sequences[index];
     sample = {time, "sample " + sourceEpoch + " " + stream + " " +
-        std::to_string(sequences[index]) + " " + std::to_string(time) + " " +
-        std::to_string(capture->second) + " " + frame + " " + data};
+                        std::to_string(sequences[index]) + " " + std::to_string(time) + " " +
+                        std::to_string(capture->second) + " " + frame + " " + data};
   }
 
   void DeliverSamples()
@@ -353,8 +353,8 @@ private:
     if (!scan.header().has_stamp() || scan.ranges_size() <= 0 || scan.ranges_size() > 1024)
       return;
     std::ostringstream data;
-    data << std::setprecision(17) << scan.angle_min() << ' ' << scan.angle_step()
-         << ' ' << scan.range_min() << ' ' << scan.range_max();
+    data << std::setprecision(17) << scan.angle_min() << ' ' << scan.angle_step() << ' '
+         << scan.range_min() << ' ' << scan.range_max();
     for (const auto range : scan.ranges())
       AppendScanRange(data, range, scan.range_min(), scan.range_max());
     RecordSample(1, "lidar", "lidar_link", SourceTime(scan.header()), data.str());
@@ -367,8 +367,8 @@ private:
     std::ostringstream data;
     const auto &angular = imu.angular_velocity();
     const auto &linear = imu.linear_acceleration();
-    data << std::setprecision(17) << angular.x() << ' ' << angular.y() << ' ' << angular.z()
-         << ' ' << linear.x() << ' ' << linear.y() << ' ' << linear.z();
+    data << std::setprecision(17) << angular.x() << ' ' << angular.y() << ' ' << angular.z() << ' '
+         << linear.x() << ' ' << linear.y() << ' ' << linear.z();
     RecordSample(2, "imu", "imu_link", SourceTime(imu.header()), data.str());
   }
 
@@ -426,8 +426,7 @@ private:
   std::array<Integer, 3> sequences{};
   bool ambiguousSensorEpoch = false;
 };
-}  // namespace amr_simulation
+} // namespace amr_simulation
 
-GZ_ADD_PLUGIN(amr_simulation::ModeProfile, gz::sim::System,
-              gz::sim::ISystemConfigure, gz::sim::ISystemPreUpdate,
-              gz::sim::ISystemPostUpdate)
+GZ_ADD_PLUGIN(amr_simulation::ModeProfile, gz::sim::System, gz::sim::ISystemConfigure,
+              gz::sim::ISystemPreUpdate, gz::sim::ISystemPostUpdate)

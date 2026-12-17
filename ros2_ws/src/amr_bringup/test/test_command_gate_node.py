@@ -1,4 +1,5 @@
 """Exercise real ROS publishers, subscriptions, timers and shutdown paths."""
+
 import time
 
 import pytest
@@ -21,14 +22,13 @@ def test_ros_gate_expires_without_sim_clock_and_recovers():
     executor.add_node(gate)
     executor.add_node(peer)
     received = []
-    subscription = peer.create_subscription(
-        Twist, '/cmd_vel_safe', received.append, 10)
+    subscription = peer.create_subscription(Twist, '/cmd_vel_safe', received.append, 10)
     publisher = peer.create_publisher(Twist, '/cmd_vel', 10)
-    bumper_publishers = {s: peer.create_publisher(Bool, f'/bumper/{s}', 10)
-                         for s in ('left', 'center', 'right')}
+    bumper_publishers = {s: peer.create_publisher(Bool, f'/bumper/{s}', 10) for s in ('left', 'center', 'right')}
     bumper_states = {s: False for s in bumper_publishers}
-    bumper_timer = peer.create_timer(0.05, lambda: [
-        p.publish(Bool(data=bumper_states[s])) for s, p in bumper_publishers.items()])
+    bumper_timer = peer.create_timer(
+        0.05, lambda: [p.publish(Bool(data=bumper_states[s])) for s, p in bumper_publishers.items()]
+    )
 
     def until(predicate, timeout=5.0):
         end = time.monotonic() + timeout
@@ -44,8 +44,7 @@ def test_ros_gate_expires_without_sim_clock_and_recovers():
         publisher.publish(message)
 
     try:
-        until(lambda: publisher.get_subscription_count() == 1
-              and subscription.get_publisher_count() == 1)
+        until(lambda: publisher.get_subscription_count() == 1 and subscription.get_publisher_count() == 1)
         until(lambda: bool(received))
         assert received[-1] == Twist()
         command_timer = peer.create_timer(0.05, lambda: send(2.0, -3.0))
@@ -69,8 +68,7 @@ def test_ros_gate_expires_without_sim_clock_and_recovers():
         bumper_states['center'] = False
         # Wait for a clear feedback callback, then require a new command.
         cleared = []
-        _clear_subscription = peer.create_subscription(
-            Bool, '/bumper/center', lambda m: cleared.append(not m.data), 10)
+        _clear_subscription = peer.create_subscription(Bool, '/bumper/center', lambda m: cleared.append(not m.data), 10)
         until(lambda: bool(cleared) and cleared[-1])
         assert received[-1] == Twist()
         send(0.1, 0.0)

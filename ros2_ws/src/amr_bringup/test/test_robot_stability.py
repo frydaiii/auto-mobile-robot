@@ -1,4 +1,5 @@
 """A rear caster requires the mass centre to remain behind the drive axle."""
+
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -7,8 +8,9 @@ import xacro
 
 
 def test_default_mass_centre_is_inside_support_triangle():
-    robot = ET.fromstring(xacro.process_file(str(Path(
-        get_package_share_directory('amr_description')) / 'urdf/amr.urdf.xacro')).toxml())
+    robot = ET.fromstring(
+        xacro.process_file(str(Path(get_package_share_directory('amr_description')) / 'urdf/amr.urdf.xacro')).toxml()
+    )
     joints = {j.find('child').attrib['link']: j for j in robot.findall('joint')}
     total_mass = 0.0
     moment_x = 0.0

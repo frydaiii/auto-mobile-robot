@@ -1,4 +1,5 @@
 """Stationary multi-scan relocalization controller for U2 charging recovery."""
+
 from dataclasses import dataclass
 from math import atan2, cos, floor, hypot, pi, radians, sin
 
@@ -159,8 +160,7 @@ def match_scan_to_map(
     for peak in coarse_peaks:
         _, px, py, yaw = peak
         if all(
-            hypot(px - bx, py - by) > basin_xy
-            or wrapped_heading_error_rad(yaw, byaw) > basin_yaw
+            hypot(px - bx, py - by) > basin_xy or wrapped_heading_error_rad(yaw, byaw) > basin_yaw
             for _, bx, by, byaw in basins
         ):
             basins.append(peak)

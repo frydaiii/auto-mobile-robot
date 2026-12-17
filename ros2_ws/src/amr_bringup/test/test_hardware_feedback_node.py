@@ -1,4 +1,5 @@
 """Real ROS boundary checks for raw sensor semantics and contacts."""
+
 import math
 import time
 
@@ -20,26 +21,37 @@ def test_ros_adapters_publish_raw_imu_range_ticks_and_contacts():
     executor.add_node(node)
     executor.add_node(peer)
     received = {name: [] for name in ('imu', 'range', 'ticks', 'bumper')}
-    subs = [peer.create_subscription(kind, topic, received[key].append, 10)
-            for kind, topic, key in (
-                (Imu, '/imu/data_raw', 'imu'),
-                (Range, '/range/left', 'range'),
-                (Int64MultiArray, '/encoder_ticks', 'ticks'),
-                (Bool, '/bumper/left', 'bumper'))]
-    pubs = {key: peer.create_publisher(kind, topic, 10) for key, kind, topic in (
-        ('imu', Imu, '/sim/imu'), ('range', LaserScan, '/sim/tof/left'),
-        ('ticks', JointState, '/joint_states'),
-        ('bumper', Contacts, '/sim/bumper/left'))}
+    subs = [
+        peer.create_subscription(kind, topic, received[key].append, 10)
+        for kind, topic, key in (
+            (Imu, '/imu/data_raw', 'imu'),
+            (Range, '/range/left', 'range'),
+            (Int64MultiArray, '/encoder_ticks', 'ticks'),
+            (Bool, '/bumper/left', 'bumper'),
+        )
+    ]
+    pubs = {
+        key: peer.create_publisher(kind, topic, 10)
+        for key, kind, topic in (
+            ('imu', Imu, '/sim/imu'),
+            ('range', LaserScan, '/sim/tof/left'),
+            ('ticks', JointState, '/joint_states'),
+            ('bumper', Contacts, '/sim/bumper/left'),
+        )
+    }
 
     def until(predicate):
-        end = time.monotonic()+5
+        end = time.monotonic() + 5
         while not predicate() and time.monotonic() < end:
             executor.spin_once(timeout_sec=0.01)
         assert predicate(), 'Feedback ROS condition timed out'
 
     try:
-        until(lambda: all(p.get_subscription_count() for p in pubs.values())
-              and all(s.get_publisher_count() for s in subs))
+        until(
+            lambda: (
+                all(p.get_subscription_count() for p in pubs.values()) and all(s.get_publisher_count() for s in subs)
+            )
+        )
         imu = Imu()
         imu.header.frame_id = 'imu_link'
         imu.orientation.w = 1.0
@@ -73,7 +85,7 @@ def test_ros_adapters_publish_raw_imu_range_ticks_and_contacts():
         pubs['bumper'].publish(Contacts())
         until(lambda: not received['bumper'][-1].data)
         joints.header.stamp.sec = 2
-        joints.position = [2*math.pi, -math.pi]
+        joints.position = [2 * math.pi, -math.pi]
         pubs['ticks'].publish(joints)
         until(lambda: list(received['ticks'][-1].data) == [1440, -720])
     finally:

@@ -1,4 +1,5 @@
 """TDD unit tests for U2 mapping backend adapter and exploration planner (Step 8)."""
+
 import pytest
 
 
@@ -101,9 +102,18 @@ def test_planner_admits_clear_frontier_and_withdraws_on_live_obstacle():
 
     # 4x3 grid: (0,1) free, (1,1) free, (2,1) unknown frontier
     cells = [
-        100, 100, 100, 100,
-        0, 0, -1, -1,
-        100, 100, 100, 100,
+        100,
+        100,
+        100,
+        100,
+        0,
+        0,
+        -1,
+        -1,
+        100,
+        100,
+        100,
+        100,
     ]
     grid = OccupancyGrid('map-1', 'map', 4, 3, 0.1, (0.0, 0.0), tuple(cells))
     pose = PoseEstimate('map', 0.05, 0.15, 0.0, True, 1_000)
@@ -127,9 +137,15 @@ def test_planner_distinguishes_waiting_from_proven_exhaustion():
 
     # Completely enclosed free room surrounded by walls -> no reachable unknown cells.
     cells = [
-        100, 100, 100,
-        100, 0, 100,
-        100, 100, 100,
+        100,
+        100,
+        100,
+        100,
+        0,
+        100,
+        100,
+        100,
+        100,
     ]
     grid = OccupancyGrid('map-1', 'map', 3, 3, 0.1, (0.0, 0.0), tuple(cells))
     pose = PoseEstimate('map', 0.15, 0.15, 0.0, True, 1_000)
@@ -318,4 +334,3 @@ def test_planner_escapes_from_live_obstacle_margin_and_waits_when_trapped():
     # Out-of-bounds pose returns waiting.
     oob = planner.propose(grid, PoseEstimate('map', -1.0, -1.0, 0.0, True, 3_000), live_obstacles=set())
     assert oob.status == 'waiting'
-

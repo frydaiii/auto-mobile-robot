@@ -26,10 +26,8 @@ class BumperState : public gz::sim::System,
                     public gz::sim::ISystemPostUpdate
 {
 public:
-  void Configure(const gz::sim::Entity &entity,
-                 const std::shared_ptr<const sdf::Element> &sdf,
-                 gz::sim::EntityComponentManager &,
-                 gz::sim::EventManager &) override
+  void Configure(const gz::sim::Entity &entity, const std::shared_ptr<const sdf::Element> &sdf,
+                 gz::sim::EntityComponentManager &, gz::sim::EventManager &) override
   {
     model = gz::sim::Model(entity);
     period = ValidateBumperPeriod(sdf->Get<double>("rate", 50.0).first);
@@ -68,7 +66,8 @@ public:
     last = info.simTime;
     for (size_t i = 0; i < sides.size(); ++i)
     {
-      *pending[i].mutable_header()->mutable_stamp() = gz::sim::convert<gz::msgs::Time>(info.simTime);
+      *pending[i].mutable_header()->mutable_stamp() =
+          gz::sim::convert<gz::msgs::Time>(info.simTime);
       publishers[i].Publish(pending[i]);
       pending[i].Clear();
     }
@@ -83,7 +82,7 @@ private:
   std::chrono::steady_clock::duration period{};
   std::optional<std::chrono::steady_clock::duration> last;
 };
-}  // namespace amr_simulation
+} // namespace amr_simulation
 
-GZ_ADD_PLUGIN(amr_simulation::BumperState, gz::sim::System,
-              gz::sim::ISystemConfigure, gz::sim::ISystemPostUpdate)
+GZ_ADD_PLUGIN(amr_simulation::BumperState, gz::sim::System, gz::sim::ISystemConfigure,
+              gz::sim::ISystemPostUpdate)

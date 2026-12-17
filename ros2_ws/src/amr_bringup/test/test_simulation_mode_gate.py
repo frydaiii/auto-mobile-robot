@@ -17,8 +17,7 @@ def unit():
 def move(fixture, gate, sequence=1):
     from amr_bringup.simulation_mode_gate import ModeDriveAdmission
 
-    return ModeDriveAdmission(gate.epoch, gate.generation, gate.mode, sequence,
-                              fixture.now_ns + 300_000_000, 0.1, 0.0)
+    return ModeDriveAdmission(gate.epoch, gate.generation, gate.mode, sequence, fixture.now_ns + 300_000_000, 0.1, 0.0)
 
 
 def switch(fixture, gate, mode):
@@ -34,9 +33,17 @@ def resume(fixture, gate, identifier='test-resume'):
 
     fault = gate.snapshot().fault
     assert gate.acknowledge(gate.epoch, fault.fault_id)
-    request = ResumeRequest(identifier, 'session', gate.epoch, gate.generation,
-                            fault.fault_id, fault.revision, 'authorization', True,
-                            fixture.now_ns + 2_000_000_000)
+    request = ResumeRequest(
+        identifier,
+        'session',
+        gate.epoch,
+        gate.generation,
+        fault.fault_id,
+        fault.revision,
+        'authorization',
+        True,
+        fixture.now_ns + 2_000_000_000,
+    )
     return request, gate.resume(request)
 
 
@@ -85,8 +92,7 @@ def test_simulation_mode_gate_control_expiry_latches_until_explicit_resume(unit)
     assert gate.output() == (0.0, 0.0)
     assert gate.snapshot().fault.cause == 'unexpected control loss'
     fixture.refresh()
-    assert not gate.admit(replace(command, sequence=2, valid_until_ns=fixture.now_ns + 1),
-                          'autonomous')
+    assert not gate.admit(replace(command, sequence=2, valid_until_ns=fixture.now_ns + 1), 'autonomous')
     assert gate.resume(first) == 'stale'
     assert gate.snapshot().fault is not None
 
@@ -95,8 +101,9 @@ def test_simulation_mode_gate_intentional_stop_does_not_latch_fault(unit):
     fixture, gate = unit
     switch(fixture, gate, 'autonomous')
     assert resume(fixture, gate)[1] == 'accepted'
-    assert gate.admit(replace(move(fixture, gate), session_id='session',
-                              authorization_id='authorization'), 'autonomous')
+    assert gate.admit(
+        replace(move(fixture, gate), session_id='session', authorization_id='authorization'), 'autonomous'
+    )
     gate.stop()
     fixture.advance(0.3)
     fixture.refresh()
@@ -110,8 +117,17 @@ def test_simulation_mode_gate_rejects_same_id_changed_fault_on_resume(unit):
     fixture, gate = unit
     switch(fixture, gate, 'autonomous')
     fault = gate.snapshot().fault
-    stale = ResumeRequest('delayed', 'session', gate.epoch, gate.generation, fault.fault_id,
-                          fault.revision, 'permission', True, fixture.now_ns + 2_000_000_000)
+    stale = ResumeRequest(
+        'delayed',
+        'session',
+        gate.epoch,
+        gate.generation,
+        fault.fault_id,
+        fault.revision,
+        'permission',
+        True,
+        fixture.now_ns + 2_000_000_000,
+    )
     assert not gate.acknowledge('earlier-epoch', fault.fault_id)
     fixture.advance(0.5)
     assert gate.output() == (0.0, 0.0)
@@ -141,8 +157,7 @@ def test_simulation_mode_gate_renewal_and_new_session_cannot_bypass_faults(unit)
 
     fixture, gate = unit
     switch(fixture, gate, 'autonomous')
-    first = MotionAuthorization('session', 'permit', gate.epoch, gate.generation, True,
-                                fixture.now_ns + 100_000_000)
+    first = MotionAuthorization('session', 'permit', gate.epoch, gate.generation, True, fixture.now_ns + 100_000_000)
     assert not gate.authorize(first)
     assert resume(fixture, gate)[1] == 'accepted'
     gate.revoke()
@@ -187,7 +202,11 @@ def test_simulation_mode_gate_unexpected_authorization_expiry_latches_before_rep
     assert resume(fixture, gate)[1] == 'accepted'
     gate.revoke()
     short_auth = MotionAuthorization(
-        'session', 'short-auth', gate.epoch, gate.generation, True,
+        'session',
+        'short-auth',
+        gate.epoch,
+        gate.generation,
+        True,
         fixture.now_ns + 100_000_000,
     )
     assert gate.authorize(short_auth)
@@ -208,7 +227,11 @@ def test_simulation_mode_gate_unexpected_authorization_expiry_latches_before_rep
     assert 'authorization' in snap.fault.cause
     # Replacement authorization must be rejected until explicit resume.
     replacement = MotionAuthorization(
-        'session', 'new-auth', gate.epoch, gate.generation, True,
+        'session',
+        'new-auth',
+        gate.epoch,
+        gate.generation,
+        True,
         fixture.now_ns + 1_000_000_000,
     )
     assert not gate.authorize(replacement)

@@ -49,8 +49,12 @@ class Frame:
 
 def encode(kind: Kind, epoch: bytes, sequence: int, payload: bytes, key: bytes) -> bytes:
     limit = MAX_PACKET if kind == Kind.OBSERVATION else CONTROL_PACKET
-    if (len(epoch) != 16 or len(key) != TAG_SIZE or
-            not 0 <= sequence <= 0xffffffff or len(payload) > limit - HEADER.size - TAG_SIZE):
+    if (
+        len(epoch) != 16
+        or len(key) != TAG_SIZE
+        or not 0 <= sequence <= 0xFFFFFFFF
+        or len(payload) > limit - HEADER.size - TAG_SIZE
+    ):
         raise ProtocolError('invalid C3 frame size, sequence or identity')
     # C3 1.0 packs the version and reserved-zero flags in one octet.
     body = HEADER.pack(VERSION << 4, Kind(kind), len(payload), epoch, sequence) + payload
@@ -74,11 +78,10 @@ def inspect(data: bytes) -> Kind:
 
 def decode(data: bytes, key: bytes) -> Frame:
     kind = inspect(data)
-    if len(key) != TAG_SIZE or not hmac.compare_digest(
-            hmac.digest(key, data[:-TAG_SIZE], 'sha256'), data[-TAG_SIZE:]):
+    if len(key) != TAG_SIZE or not hmac.compare_digest(hmac.digest(key, data[:-TAG_SIZE], 'sha256'), data[-TAG_SIZE:]):
         raise ProtocolError('C3 frame authentication failed')
     _, _, _, epoch, sequence = HEADER.unpack_from(data)
-    return Frame(kind, epoch, sequence, data[HEADER.size:-TAG_SIZE])
+    return Frame(kind, epoch, sequence, data[HEADER.size : -TAG_SIZE])
 
 
 @dataclass(frozen=True)
@@ -105,19 +108,23 @@ class ClientHandshake:
 
     def accept_challenge(self, wire: bytes) -> tuple[bytes, PeerSession]:
         frame = decode(wire, self._key)
-        if (self._nonce is None or frame.kind != Kind.HELLO_CHALLENGE or
-                frame.epoch != ZERO_ID or frame.sequence != 0 or
-                len(frame.payload) != HELLO_CHALLENGE.size):
+        if (
+            self._nonce is None
+            or frame.kind != Kind.HELLO_CHALLENGE
+            or frame.epoch != ZERO_ID
+            or frame.sequence != 0
+            or len(frame.payload) != HELLO_CHALLENGE.size
+        ):
             raise ProtocolError('unexpected C3 challenge')
         version, controller, controller_nonce, echo = HELLO_CHALLENGE.unpack(frame.payload)
         if version != VERSION or controller == ZERO_ID or echo != self._nonce:
             raise ProtocolError('C3 challenge does not match current hello')
         connection = self._random(16)
         key = hmac.digest(
-            self._key, b'c3-sess-v1' + connection + controller + self._nonce + controller_nonce,
+            self._key,
+            b'c3-sess-v1' + connection + controller + self._nonce + controller_nonce,
             'sha256',
         )
         self._nonce = None
-        confirm = encode(Kind.HELLO_CONFIRM, connection, 0,
-                         HELLO_CONFIRM.pack(connection, controller_nonce), key)
+        confirm = encode(Kind.HELLO_CONFIRM, connection, 0, HELLO_CONFIRM.pack(connection, controller_nonce), key)
         return confirm, PeerSession(connection, controller, key)

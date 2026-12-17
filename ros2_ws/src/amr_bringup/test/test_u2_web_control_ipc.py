@@ -1,4 +1,5 @@
 """TDD tests for U2 local AF_UNIX IPC adapters (`C-IPC-01`, `C-IPC-02`)."""
+
 import json
 import socket
 import struct
@@ -109,7 +110,7 @@ def test_ipc_clients_simulation_and_physical_sockets_and_c_ipc_02_protocol(tmp_p
     seen_mode = {}
     t5 = _serve_once_seqpacket(
         rt / 'operator.sock',
-        lambda r: (seen_mode.update(r) or {'ok': True, 'accepted': True, 'transitionState': 'transitioning'}),
+        lambda r: seen_mode.update(r) or {'ok': True, 'accepted': True, 'transitionState': 'transitioning'},
     )
     resp = clients.request_mode('manual')
     t5.join(timeout=2.0)
@@ -119,12 +120,19 @@ def test_ipc_clients_simulation_and_physical_sockets_and_c_ipc_02_protocol(tmp_p
     seen_drive = {}
     t6 = _serve_once_seqpacket(
         rt / 'operator.sock',
-        lambda r: (seen_drive.update(r) or {'ok': True, 'accepted': True}),
+        lambda r: seen_drive.update(r) or {'ok': True, 'accepted': True},
     )
-    assert clients.send_drive(
-        seq=5, linear_mps=0.1, angular_radps=0.0, lease_duration_ms=280,
-        gate_epoch='epoch-uuid', mode_generation=2,
-    )['accepted'] is True
+    assert (
+        clients.send_drive(
+            seq=5,
+            linear_mps=0.1,
+            angular_radps=0.0,
+            lease_duration_ms=280,
+            gate_epoch='epoch-uuid',
+            mode_generation=2,
+        )['accepted']
+        is True
+    )
     t6.join(timeout=2.0)
     assert seen_drive['gateEpoch'] == 'epoch-uuid'
     assert seen_drive['modeGeneration'] == 2

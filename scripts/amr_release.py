@@ -1,4 +1,3 @@
-
 """Build a verified release from one qualified candidate, or verify a download."""
 
 import argparse
@@ -18,8 +17,15 @@ from scripts.release_evidence import FIRMWARE_FILES, fetch_qualification, valida
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = "release-evidence.json"
 RELEASE_INPUT_PATHS = (
-    ".github/workflows/amr-release.yml", "scripts", "tests", "docs/release-packaging.md", "README.md",
-    "firmware/esp32_robot_controller", "ros2_ws/src", "ros2_ws/.coveragerc", "web-control-ui",
+    ".github/workflows/amr-release.yml",
+    "scripts",
+    "tests",
+    "docs/release-packaging.md",
+    "README.md",
+    "firmware/esp32_robot_controller",
+    "ros2_ws/src",
+    "ros2_ws/.coveragerc",
+    "web-control-ui",
 )
 
 
@@ -42,13 +48,16 @@ def _load_records(path):
 
 def _require_clean_checkout(revision):
     checked_out = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+        ["git", "rev-parse", "HEAD"],
+        cwd=ROOT,
+        text=True,
     ).strip()
     if revision != checked_out:
         raise ValueError("release source must be the exact checked-out revision")
     dirty = subprocess.check_output(
         ["git", "status", "--porcelain", "--untracked-files=all", "--", *RELEASE_INPUT_PATHS],
-        cwd=ROOT, text=True,
+        cwd=ROOT,
+        text=True,
     )
     if dirty:
         raise ValueError("release source contains uncommitted production inputs")
@@ -57,9 +66,11 @@ def _require_clean_checkout(revision):
 def smoke_installed_ros(extraction):
     """Check the relocated install without the builder's overlay or Python path."""
     environment = {"PATH": "/usr/bin:/bin", "HOME": str(extraction), "LC_ALL": "C.UTF-8"}
-    subprocess.run([
-        "/bin/bash", "-ec",
-        '''
+    subprocess.run(
+        [
+            "/bin/bash",
+            "-ec",
+            '''
 source /opt/ros/lyrical/setup.bash
 prefix="$1"
 source "$prefix/local_setup.bash"
@@ -119,8 +130,14 @@ with tempfile.TemporaryDirectory() as rt:
         proc.wait(timeout=5)
 " "$prefix"
 ''',
-        "amr-smoke", str(extraction / "ros"),
-    ], cwd=extraction, env=environment, timeout=90, check=True)
+            "amr-smoke",
+            str(extraction / "ros"),
+        ],
+        cwd=extraction,
+        env=environment,
+        timeout=90,
+        check=True,
+    )
 
 
 def _stage_qualified_checkout(private, firmware):
@@ -137,7 +154,10 @@ def _stage_qualified_checkout(private, firmware):
     environment["AMR_BUILD_DIR"] = str(private / "build")
     subprocess.run(
         ["/bin/bash", "scripts/amr_release_checks.sh", "stage", str(outputs)],
-        cwd=ROOT, env=environment, timeout=1800, check=True,
+        cwd=ROOT,
+        env=environment,
+        timeout=1800,
+        check=True,
     )
     return private / "build/staging"
 
@@ -182,8 +202,10 @@ def _build(args, smoke_test):
         staging = args.staging if args.fixture else _stage_qualified_checkout(private, firmware)
         evidence = {
             **write_archive(staging, archive, providers),
-            "version": version, "sourceRevision": args.revision,
-            "runIdentity": identity, "fixture": args.fixture,
+            "version": version,
+            "sourceRevision": args.revision,
+            "runIdentity": identity,
+            "fixture": args.fixture,
         }
         extracted = private / "extracted"
         manifest = verify_archive(archive, evidence, destination=extracted)
@@ -196,9 +218,7 @@ def _build(args, smoke_test):
             raise ValueError(f"clean ROS smoke check failed: {error}") from error
         if not args.fixture:
             _require_clean_checkout(args.revision)
-        (candidate / EVIDENCE).write_text(
-            json.dumps(evidence, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-        )
+        (candidate / EVIDENCE).write_text(json.dumps(evidence, sort_keys=True, indent=2) + "\n", encoding="utf-8")
         # The same filesystem rename exposes the archive and evidence together.
         # A competing successful build leaves a nonempty directory and cannot be replaced.
         candidate.rename(final)
@@ -208,13 +228,13 @@ def _build(args, smoke_test):
 def _verify(args):
     evidence = _load_records(args.evidence)
     manifest = verify_archive(args.archive, evidence)
-    if (evidence.get("version") != manifest["version"]
-            or evidence.get("sourceRevision") != manifest.get("sourceRevision")
-            or evidence.get("fixture") is not manifest["version"].endswith("-fixture")):
+    if (
+        evidence.get("version") != manifest["version"]
+        or evidence.get("sourceRevision") != manifest.get("sourceRevision")
+        or evidence.get("fixture") is not manifest["version"].endswith("-fixture")
+    ):
         raise ValueError("release evidence identity differs from the internal manifest")
-    validate_release_inputs(
-        manifest.get("providers"), manifest.get("sourceRevision"), evidence.get("runIdentity")
-    )
+    validate_release_inputs(manifest.get("providers"), manifest.get("sourceRevision"), evidence.get("runIdentity"))
     if not evidence["fixture"]:
         qualification = evidence.get("qualification")
         required_keys = {"run", "providers", "reports", "testFirst"}

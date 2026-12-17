@@ -33,37 +33,43 @@ struct LoopbackPeer {
         sockaddr_in local = address;
         local.sin_port = 0;
         socklen_t length = sizeof(local);
-        if (socket < 0 || bind(socket, reinterpret_cast<sockaddr*>(&local), length) ||
-            getsockname(socket, reinterpret_cast<sockaddr*>(&local), &length) ||
-            connect(socket, reinterpret_cast<const sockaddr*>(&address), sizeof(address))) return -1;
+        if (socket < 0 || bind(socket, reinterpret_cast<sockaddr *>(&local), length) ||
+            getsockname(socket, reinterpret_cast<sockaddr *>(&local), &length) ||
+            connect(socket, reinterpret_cast<const sockaddr *>(&address), sizeof(address)))
+            return -1;
         return ntohs(local.sin_port);
     }
 
-    bool receive(Packet& packet) {
+    bool receive(Packet &packet) {
         std::array<std::uint8_t, max_packet + 1> wire{};
         const auto size = recv(socket, wire.data(), wire.size(), MSG_DONTWAIT);
-        if (size <= 0) return false;
+        if (size <= 0)
+            return false;
         packet.size = size <= static_cast<long>(max_packet) ? static_cast<std::size_t>(size) : 0;
         std::copy_n(wire.begin(), packet.size, packet.bytes.begin());
         return true;
     }
 
-    void send(const Packet& packet) {
-        ::send(socket, packet.bytes.data(), packet.size, MSG_DONTWAIT);
-    }
+    void send(const Packet &packet) { ::send(socket, packet.bytes.data(), packet.size, MSG_DONTWAIT); }
 
-    ~LoopbackPeer() { if (socket >= 0) close(socket); }
+    ~LoopbackPeer() {
+        if (socket >= 0)
+            close(socket);
+    }
 };
 
-}  // namespace
+} // namespace
 
-int main(int argc, char** argv) {
-    if (argc != 2) return 1;
+int main(int argc, char **argv) {
+    if (argc != 2)
+        return 1;
     LoopbackPeer peer(std::atoi(argv[1]));
     const int port = peer.start();
-    if (port <= 0) return 1;
+    if (port <= 0)
+        return 1;
     Key key{};
-    for (std::uint8_t i = 0; i < key.size(); ++i) key[i] = i;  // Loopback fixture only.
+    for (std::uint8_t i = 0; i < key.size(); ++i)
+        key[i] = i; // Loopback fixture only.
     RobotEndpoint endpoint(key, Id{'l', 'a', 'p', 't', 'o', 'p'}, Id{1, 2});
     Packet packet{};
     Scan scan{};
@@ -92,7 +98,8 @@ int main(int argc, char** argv) {
             write_be(id.data() + 8, 8, ++random_counter);
             endpoint.receive(packet, id, now);
         }
-        for (unsigned i = 0; i < 16 && endpoint.next(packet); ++i) peer.send(packet);
+        for (unsigned i = 0; i < 16 && endpoint.next(packet); ++i)
+            peer.send(packet);
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }

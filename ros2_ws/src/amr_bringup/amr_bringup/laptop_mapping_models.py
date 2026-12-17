@@ -1,4 +1,5 @@
 """Domain models and shared identity/context validation for U2 laptop mapping."""
+
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from math import isfinite
@@ -227,9 +228,7 @@ class RecoveryAttempt:
             raise ValueError('deadline must equal startedAt + 60 seconds')
         if self.outcome not in RECOVERY_OUTCOMES:
             raise ValueError(f'invalid recovery outcome: {self.outcome}')
-        if self.outcome == 'succeeded' and (
-            self.candidatePose is None or not self.candidatePose.valid
-        ):
+        if self.outcome == 'succeeded' and (self.candidatePose is None or not self.candidatePose.valid):
             raise ValueError('succeeded recovery requires a valid candidatePose')
 
     @classmethod
@@ -360,9 +359,7 @@ def validate_matching_context(
     """Shared bounded-context validator preserving distinct entity owners."""
     if live_map is not None and live_map.mapId != session.mapId:
         raise ValueError('live_map mapId does not match session mapId')
-    if recovery is not None and (
-        recovery.sessionId != session.sessionId or recovery.mapId != session.mapId
-    ):
+    if recovery is not None and (recovery.sessionId != session.sessionId or recovery.mapId != session.mapId):
         raise ValueError('recovery context does not match active session and map')
     if authorization is not None and authorization.sessionId != session.sessionId:
         raise ValueError('motion authorization does not match active session')

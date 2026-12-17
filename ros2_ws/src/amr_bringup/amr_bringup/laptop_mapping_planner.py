@@ -1,4 +1,5 @@
 """Frontier-based exploration planner with optional Nav2 NavfnPlanner global pathing."""
+
 from collections import deque
 from dataclasses import dataclass
 import heapq
@@ -179,9 +180,7 @@ class ExplorationPlanner:
     def _prune_blacklist(self, now: float) -> None:
         self._blacklist = [entry for entry in self._blacklist if entry.expires_at > now]
 
-    def _add_blacklist(
-        self, world_xy: tuple[float, float], map_id: str, now: float, reason: str
-    ) -> None:
+    def _add_blacklist(self, world_xy: tuple[float, float], map_id: str, now: float, reason: str) -> None:
         self._blacklist.append(
             BlacklistEntry(
                 world_xy=world_xy,
@@ -218,9 +217,7 @@ class ExplorationPlanner:
             self._progress_anchor_xy = (pose.x, pose.y)
             self._progress_anchor_time = now
 
-    def _update_progress_watchdog(
-        self, grid: OccupancyGrid, pose: PoseEstimate, now: float
-    ) -> None:
+    def _update_progress_watchdog(self, grid: OccupancyGrid, pose: PoseEstimate, now: float) -> None:
         if (
             self._committed_target_world is None
             or self._committed_map_id != grid.map_id
@@ -238,9 +235,7 @@ class ExplorationPlanner:
             self._reset_progress_watchdog()
             self.invalidate_cache()
 
-    def _commit_cluster(
-        self, grid: OccupancyGrid, pose: PoseEstimate, cluster: FrontierCluster, now: float
-    ) -> None:
+    def _commit_cluster(self, grid: OccupancyGrid, pose: PoseEstimate, cluster: FrontierCluster, now: float) -> None:
         target_world = self._cell_to_world(grid, cluster.target_cell)
         self._committed_target_world = target_world
         self._committed_map_id = grid.map_id
@@ -637,13 +632,13 @@ class ExplorationPlanner:
             is_committed = False
             if self._committed_target_world is not None and self._committed_map_id == grid.map_id:
                 cw_x, cw_y = self._committed_target_world
-                is_committed = (
-                    (anchor_cell is not None and anchor_cell in comp)
-                    or min(hypot(px - cw_x, py - cw_y) for px, py in world_by_cell.values())
-                    <= self._commitment_radius_m
-                )
-            if is_committed and anchor_cell is not None and (
-                anchor_cell in usable_cells or not direct_cells and anchor_cell in comp
+                is_committed = (anchor_cell is not None and anchor_cell in comp) or min(
+                    hypot(px - cw_x, py - cw_y) for px, py in world_by_cell.values()
+                ) <= self._commitment_radius_m
+            if (
+                is_committed
+                and anchor_cell is not None
+                and (anchor_cell in usable_cells or not direct_cells and anchor_cell in comp)
             ):
                 target_cell = anchor_cell
             else:
@@ -697,9 +692,7 @@ class ExplorationPlanner:
         start: tuple[int, int],
         blocked: set[tuple[int, int]] | frozenset[tuple[int, int]],
     ) -> bool:
-        clusters, _ = self._extract_frontier_clusters(
-            grid, pose, start, blocked, hard_frontier_blocked=set()
-        )
+        clusters, _ = self._extract_frontier_clusters(grid, pose, start, blocked, hard_frontier_blocked=set())
         return bool(clusters)
 
     def propose(
@@ -754,9 +747,7 @@ class ExplorationPlanner:
                     self._last_path_source = 'escape'
                     self._last_world_path = tuple(self._cell_to_world(grid, c) for c in escape_path)
                     self._commit_cluster(grid, pose, clusters[0], now)
-                    return self._steer_toward(
-                        grid, pose, waypoint, target, allow_reverse=True
-                    )
+                    return self._steer_toward(grid, pose, waypoint, target, allow_reverse=True)
                 self._last_path_source = 'none'
                 self._last_world_path = ()
                 self._last_selected_utility = None
@@ -863,9 +854,7 @@ class ExplorationPlanner:
             if world_path is not None:
                 self._last_path_source = 'nav2_navfn'
                 self._last_world_path = tuple(world_path)
-                wx, wy = self._select_world_waypoint(
-                    grid, pose, start, world_path, live_obstacles, target
-                )
+                wx, wy = self._select_world_waypoint(grid, pose, start, world_path, live_obstacles, target)
                 return self._steer_toward_point(wx, wy, pose, target)
             if not self._fallback_to_bfs:
                 self._last_path_source = 'none'

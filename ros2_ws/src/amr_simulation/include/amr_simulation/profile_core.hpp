@@ -82,10 +82,10 @@ inline bool ParseLeasePacket(const std::string &packet, const std::string &gateE
   std::int64_t expires = 0;
   double linear = 0.0;
   double angular = 0.0;
-  if (!(input >> action >> epoch) || action != "lease" || gateEpoch.empty() ||
-      epoch != gateEpoch || !(input >> sequence >> expires >> linear >> angular) ||
-      (input >> extra) || sequence <= leaseSequence || expires <= now ||
-      expires - now > leaseLimit || !std::isfinite(linear) || !std::isfinite(angular) ||
+  if (!(input >> action >> epoch) || action != "lease" || gateEpoch.empty() || epoch != gateEpoch ||
+      !(input >> sequence >> expires >> linear >> angular) || (input >> extra) ||
+      sequence <= leaseSequence || expires <= now || expires - now > leaseLimit ||
+      !std::isfinite(linear) || !std::isfinite(angular) ||
       std::abs(linear) > wheelRadius * maxWheel ||
       std::abs(angular) > 2.0 * wheelRadius * maxWheel / wheelSeparation)
     return false;
@@ -103,4 +103,4 @@ inline void AppendScanRange(std::ostringstream &data, double range, double range
   else
     data << ' ' << range;
 }
-}  // namespace amr_simulation
+} // namespace amr_simulation

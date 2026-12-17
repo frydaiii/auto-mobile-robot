@@ -19,15 +19,16 @@ from rclpy.utilities import remove_ros_args
 import yaml
 
 from .laptop_mapping_node import (
-    DEFAULT_CONFIG_PATH, LaptopMappingService, load_laptop_mapping_config,
+    DEFAULT_CONFIG_PATH,
+    LaptopMappingService,
+    load_laptop_mapping_config,
 )
 from .physical_link import MAX_PACKET, ProtocolError
 from .physical_robot_adapter import PhysicalMotionGate, PhysicalRobotAdapter, STARTUP_NS
 from .simulation_mode_gate import STATIONARY_RAD_S
 from .simulation_profile_node import OperatorRequests
 
-PRIVATE_NETWORKS = tuple(ipaddress.IPv4Network(cidr) for cidr in
-                         ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
+PRIVATE_NETWORKS = tuple(ipaddress.IPv4Network(cidr) for cidr in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
 
 
 class StartupError(RuntimeError):
@@ -56,15 +57,20 @@ class PhysicalSettings:
 
     def validate(self):
         validate_addresses(self.local_address, self.controller_address, self.prefix_length)
-        if (not isinstance(self.interface, str) or not self.interface.isascii() or
-                not 1 <= len(self.interface) <= 15 or
-                any(not (char.isalnum() or char in '_.-') for char in self.interface)):
+        if (
+            not isinstance(self.interface, str)
+            or not self.interface.isascii()
+            or not 1 <= len(self.interface) <= 15
+            or any(not (char.isalnum() or char in '_.-') for char in self.interface)
+        ):
             raise StartupError('invalid-config: supply the dedicated Wi-Fi interface')
-        if any(type(port) is not int or not 1024 <= port <= 65535
-               for port in (self.local_port, self.controller_port)):
+        if any(type(port) is not int or not 1024 <= port <= 65535 for port in (self.local_port, self.controller_port)):
             raise StartupError('invalid-config: C3 ports must be between 1024 and 65535')
-        if (not isinstance(self.identity, str) or '\0' in self.identity or
-                not 1 <= len(self.identity.encode('utf-8')) <= 16):
+        if (
+            not isinstance(self.identity, str)
+            or '\0' in self.identity
+            or not 1 <= len(self.identity.encode('utf-8')) <= 16
+        ):
             raise StartupError('invalid-config: supply a 1–16 byte C3 peer identity')
 
 
@@ -77,9 +83,12 @@ def validate_addresses(local, peer, prefix):
     except ValueError as exc:
         raise StartupError('invalid-config: use two distinct private IPv4 addresses') from exc
     network = subnet.network
-    if (not any(network.subnet_of(private) for private in PRIVATE_NETWORKS) or
-            other not in network or subnet.ip == other or
-            {subnet.ip, other} & {network.network_address, network.broadcast_address}):
+    if (
+        not any(network.subnet_of(private) for private in PRIVATE_NETWORKS)
+        or other not in network
+        or subnet.ip == other
+        or {subnet.ip, other} & {network.network_address, network.broadcast_address}
+    ):
         raise StartupError('invalid-config: endpoints must be on the same private Wi-Fi subnet')
     return subnet, other
 
@@ -95,8 +104,11 @@ def read_key(folder):
             fd = os.open('robot.psk', flags | os.O_NONBLOCK, dir_fd=directory)
             with os.fdopen(fd, 'rb') as stream:
                 metadata = os.fstat(stream.fileno())
-                if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid() or
-                        stat.S_IMODE(metadata.st_mode) != 0o600):
+                if (
+                    not stat.S_ISREG(metadata.st_mode)
+                    or metadata.st_uid != os.getuid()
+                    or stat.S_IMODE(metadata.st_mode) != 0o600
+                ):
                     raise StartupError('invalid-config: unsafe C3 key permissions')
                 key = stream.read(33)
         finally:
@@ -116,8 +128,7 @@ class ConnectedUdp:
         try:
             if interface is not None:
                 self._validate_interface(interface, local[0], prefix_length)
-                self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE,
-                                        interface.encode('ascii') + b'\0')
+                self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode('ascii') + b'\0')
             self._socket.setblocking(False)
             self._socket.bind(local)
             self._socket.connect(peer)
@@ -131,7 +142,7 @@ class ConnectedUdp:
             raise StartupError('invalid-config: the configured interface is not Wi-Fi')
         request = struct.pack('16s24x', interface.encode('ascii'))
         local = socket.inet_ntoa(fcntl.ioctl(self._socket, 0x8915, request)[20:24])
-        mask = socket.inet_ntoa(fcntl.ioctl(self._socket, 0x891b, request)[20:24])
+        mask = socket.inet_ntoa(fcntl.ioctl(self._socket, 0x891B, request)[20:24])
         if local != address or ipaddress.IPv4Interface(f'{local}/{mask}').network.prefixlen != prefix:
             raise StartupError('invalid-config: the Wi-Fi address or subnet changed')
 
@@ -166,9 +177,14 @@ def compose(adapter, runtime_dir, map_root, *, mapping_config=DEFAULT_CONFIG_PAT
         raise StartupError('adapter-unavailable: controller is not authenticated')
     config = load_laptop_mapping_config(mapping_config)
     return LaptopMappingService(
-        profile_id='physical', robot_interface_version=config['profile']['robot_interface_version'],
-        adapter=adapter, gate=PhysicalMotionGate(adapter, clock=clock),
-        runtime_dir=runtime_dir, map_root=map_root, clock=clock, profile_config=config,
+        profile_id='physical',
+        robot_interface_version=config['profile']['robot_interface_version'],
+        adapter=adapter,
+        gate=PhysicalMotionGate(adapter, clock=clock),
+        runtime_dir=runtime_dir,
+        map_root=map_root,
+        clock=clock,
+        profile_config=config,
     )
 
 
@@ -217,10 +233,7 @@ class PhysicalRuntime(Node):
         ctrl_fault = self._adapter.controller_fault if not self._adapter.waiting_for_permission else ''
         active_fault = snap.fault if (snap.fault is not None and not gate._is_benign_startup_fault()) else None
         hardware_inhibited = (
-            (not self._adapter.connected)
-            or (active_fault is not None)
-            or bool(unfresh)
-            or bool(ctrl_fault)
+            (not self._adapter.connected) or (active_fault is not None) or bool(unfresh) or bool(ctrl_fault)
         )
         if active_fault is not None:
             fault_reason = active_fault.cause
@@ -356,13 +369,12 @@ def main(argv=None):
         transport = ConnectedUdp(
             (settings.local_address, settings.local_port),
             (settings.controller_address, settings.controller_port),
-            interface=settings.interface, prefix_length=settings.prefix_length,
+            interface=settings.interface,
+            prefix_length=settings.prefix_length,
         )
-        adapter = PhysicalRobotAdapter(key, settings.identity, transport,
-                                       log_path=args.runtime_dir / 'physical.log')
+        adapter = PhysicalRobotAdapter(key, settings.identity, transport, log_path=args.runtime_dir / 'physical.log')
         wait_for_link(adapter)
-        with compose(adapter, args.runtime_dir, args.map_root,
-                     mapping_config=args.mapping_config) as service:
+        with compose(adapter, args.runtime_dir, args.map_root, mapping_config=args.mapping_config) as service:
             _run_ros(adapter, service)
         return 0
     except KeyboardInterrupt:

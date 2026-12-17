@@ -3,7 +3,13 @@
 #include <cstdio>
 #include <limits>
 
-#define check(condition) do { if (!(condition)) { std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition); return 1; } } while (false)
+#define check(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition);                                     \
+            return 1;                                                                                        \
+        }                                                                                                    \
+    } while (false)
 
 static int rejects_unauthorized_motion_when_renewal_is_reordered() {
     using namespace amr;
@@ -41,10 +47,11 @@ static int rejects_unauthorized_motion_when_renewal_is_reordered() {
 }
 
 int main() {
-    if (rejects_unauthorized_motion_when_renewal_is_reordered()) return 1;
+    if (rejects_unauthorized_motion_when_renewal_is_reordered())
+        return 1;
     using namespace amr;
-    const Id first_epoch{1}, second_epoch{2}, session{3}, authority{4},
-             next_authority{5}, window{6}, successor{7};
+    const Id first_epoch{1}, second_epoch{2}, session{3}, authority{4}, next_authority{5}, window{6},
+        successor{7};
     RobotController core;
     check(core.output().linear == 0 && core.output().angular == 0);
     core.bind(first_epoch);
@@ -71,8 +78,9 @@ int main() {
     check(core.drive({second_epoch, session, authority, successor, 4, {0.2f, 0}, 3350}, 3301));
     check(!core.drive({second_epoch, session, authority, window, 5, {0.3f, 0}, 3350}, 3302));
     check(!core.drive({second_epoch, session, authority, successor, 5, {0.3f, 0}, 3302}, 3302));
-    check(!core.drive({second_epoch, session, authority, successor, 6,
-                       {std::numeric_limits<float>::infinity(), 0}, 3350}, 3303));
+    check(!core.drive(
+        {second_epoch, session, authority, successor, 6, {std::numeric_limits<float>::infinity(), 0}, 3350},
+        3303));
     core.inputs(false);
     check(core.output().linear == 0 && core.state() == DriveState::inhibited);
     check(core.stop(second_epoch, 8));

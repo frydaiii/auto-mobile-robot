@@ -1,4 +1,5 @@
 """TDD unit & integration tests for U1 robot runtime bridges (C-IPC-01, C-IPC-02)."""
+
 import base64
 import errno
 import json
@@ -42,7 +43,7 @@ def _stream_call(path, payload, poll_fn, timeout=1.0):
             if expected is None and len(buf) >= 4:
                 expected = struct.unpack('!I', buf[:4])[0]
             if expected is not None and len(buf) >= 4 + expected:
-                return json.loads(bytes(buf[4:4 + expected]).decode('utf-8'))
+                return json.loads(bytes(buf[4 : 4 + expected]).decode('utf-8'))
         raise AssertionError('incomplete response from laptop_map.sock')
 
 
@@ -51,22 +52,35 @@ def test_occupancy_grid_origin_yaw_and_ros_extraction():
     from amr_bringup.laptop_mapping_node import ros_occupancy_grid_to_model
 
     default_grid = OccupancyGrid(
-        map_id='m1', frame_id='map', width=2, height=2, resolution=0.05,
-        origin=(-1.0, -2.0), cells=(-1, 0, 100, 0),
+        map_id='m1',
+        frame_id='map',
+        width=2,
+        height=2,
+        resolution=0.05,
+        origin=(-1.0, -2.0),
+        cells=(-1, 0, 100, 0),
     )
     assert default_grid.origin_yaw == 0.0
 
     with pytest.raises(ValueError, match='origin_yaw'):
         OccupancyGrid(
-            map_id='m1', frame_id='map', width=2, height=2, resolution=0.05,
-            origin=(0.0, 0.0), cells=(0, 0, 0, 0), origin_yaw=float('nan'),
+            map_id='m1',
+            frame_id='map',
+            width=2,
+            height=2,
+            resolution=0.05,
+            origin=(0.0, 0.0),
+            cells=(0, 0, 0, 0),
+            origin_yaw=float('nan'),
         )
 
     yaw = 0.5
     fake_msg = SimpleNamespace(
         header=SimpleNamespace(frame_id='map'),
         info=SimpleNamespace(
-            width=2, height=1, resolution=0.05,
+            width=2,
+            height=1,
+            resolution=0.05,
             origin=SimpleNamespace(
                 position=SimpleNamespace(x=1.5, y=-0.5),
                 orientation=SimpleNamespace(x=0.0, y=0.0, z=sin(0.5 * yaw), w=cos(0.5 * yaw)),
@@ -95,12 +109,25 @@ def test_session_origin_immutable_across_checkpoints_and_can_resume_and_all_phas
     def push(left_pos=0.0, right_pos=0.0, vel=0.0):
         seq[0] += 1
         s = seq[0]
-        adapter.accept(Observation(adapter.epoch, 'wheel_feedback', s, now[0], 'base_link',
-                                   WheelFeedback(left_pos, right_pos, vel, vel), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'imu', s, now[0], 'imu_link',
-                                   Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'lidar', s, now[0], 'lidar_link',
-                                   Lidar(-pi, pi / 4.0, 0.15, 3.0, (1.5,) * 8), now[0]))
+        adapter.accept(
+            Observation(
+                adapter.epoch,
+                'wheel_feedback',
+                s,
+                now[0],
+                'base_link',
+                WheelFeedback(left_pos, right_pos, vel, vel),
+                now[0],
+            )
+        )
+        adapter.accept(
+            Observation(adapter.epoch, 'imu', s, now[0], 'imu_link', Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0])
+        )
+        adapter.accept(
+            Observation(
+                adapter.epoch, 'lidar', s, now[0], 'lidar_link', Lidar(-pi, pi / 4.0, 0.15, 3.0, (1.5,) * 8), now[0]
+            )
+        )
 
     push()
     assert gate.request_mode('autonomous')
@@ -135,9 +162,12 @@ def test_session_origin_immutable_across_checkpoints_and_can_resume_and_all_phas
         assert viz0['poseValidity'] is False
 
         # BR1.3: create-map sets sessionOrigin='created' and stays 'created' after 20s checkpoint
-        assert svc.handle_operator_payload(
-            {'requestId': 'c1', 'command': 'create-map', 'mapSelector': 'Floor1'}
-        )['disposition'] == 'accepted'
+        assert (
+            svc.handle_operator_payload({'requestId': 'c1', 'command': 'create-map', 'mapSelector': 'Floor1'})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         svc.backend.select_new_map(svc.status_snapshot()['mapId'], origin=(-2.0, -2.0))
         assert svc.status_snapshot()['sessionOrigin'] == 'created'
         assert svc.status_snapshot()['mapRevision'] >= 1
@@ -189,12 +219,17 @@ def test_session_origin_immutable_across_checkpoints_and_can_resume_and_all_phas
         assert svc.status_snapshot()['canResume'] is False
         # Pause on stopped is an accepted no-op keeping phase='stopped'
         assert svc.handle_operator_payload({'op': 'pause'}) == {
-            'ok': True, 'phase': 'stopped', 'reason': None,
+            'ok': True,
+            'phase': 'stopped',
+            'reason': None,
         }
         map_id = svc.status_snapshot()['mapId']
-        assert svc.handle_operator_payload(
-            {'requestId': 'sel1', 'command': 'select-map', 'mapSelector': map_id}
-        )['disposition'] == 'accepted'
+        assert (
+            svc.handle_operator_payload({'requestId': 'sel1', 'command': 'select-map', 'mapSelector': map_id})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         snap_sel = svc.status_snapshot()
         assert snap_sel['sessionOrigin'] == 'selected'
         assert snap_sel['mapMonotonicNs'] > 0
@@ -219,12 +254,25 @@ def test_passive_pose_updates_during_paused_manual_without_mutating_map_and_resp
     def push(left_pos=0.0, right_pos=0.0, vel=0.0, ranges=(1.5,) * 8):
         seq[0] += 1
         s = seq[0]
-        adapter.accept(Observation(adapter.epoch, 'wheel_feedback', s, now[0], 'base_link',
-                                   WheelFeedback(left_pos, right_pos, vel, vel), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'imu', s, now[0], 'imu_link',
-                                   Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'lidar', s, now[0], 'lidar_link',
-                                   Lidar(-pi, pi / 4.0, 0.15, 3.0, ranges), now[0]))
+        adapter.accept(
+            Observation(
+                adapter.epoch,
+                'wheel_feedback',
+                s,
+                now[0],
+                'base_link',
+                WheelFeedback(left_pos, right_pos, vel, vel),
+                now[0],
+            )
+        )
+        adapter.accept(
+            Observation(adapter.epoch, 'imu', s, now[0], 'imu_link', Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0])
+        )
+        adapter.accept(
+            Observation(
+                adapter.epoch, 'lidar', s, now[0], 'lidar_link', Lidar(-pi, pi / 4.0, 0.15, 3.0, ranges), now[0]
+            )
+        )
 
     push()
     assert gate.request_mode('autonomous')
@@ -357,7 +405,10 @@ def test_streamed_map_socket_and_emsgsize_safety(tmp_path):
             svc.poll_operator,
         )
         assert resp2 == {
-            'ok': True, 'hasMap': True, 'unchanged': True, 'mapRevision': resp1['mapRevision'],
+            'ok': True,
+            'hasMap': True,
+            'unchanged': True,
+            'mapRevision': resp1['mapRevision'],
         }
 
         # Oversized request header (> 4 KiB) is rejected immediately without crashing
@@ -404,7 +455,10 @@ def test_simulation_mode_gate_startup_grace_and_init_autonomous():
     fixture = SimulationFixture()
     fixture.refresh()
     gate2 = SimulationModeGate(
-        fixture.adapter, clock=lambda: fixture.now_ns, epoch='gate-real', defer_startup_inhibit=True,
+        fixture.adapter,
+        clock=lambda: fixture.now_ns,
+        epoch='gate-real',
+        defer_startup_inhibit=True,
     )
     assert gate2.init_autonomous() is True
     gate2.advance(fixture.now_ns)
@@ -429,10 +483,17 @@ def test_simulation_profile_c_ipc_02_state_mode_drive_stop_and_inhibit_truth_tab
     native_server.listen()
     coordinator, coordinator_node = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     coordinator.settimeout(1.0)
-    rclpy.init(args=[
-        '--ros-args', '-p', f'runtime_dir:={directory}',
-        '-p', 'require_bumpers:=false', '-p', 'startup_mode:=autonomous',
-    ])
+    rclpy.init(
+        args=[
+            '--ros-args',
+            '-p',
+            f'runtime_dir:={directory}',
+            '-p',
+            'require_bumpers:=false',
+            '-p',
+            'startup_mode:=autonomous',
+        ]
+    )
     profile = None
     try:
         profile = SimulationProfile(coordinator_node)
@@ -494,25 +555,46 @@ def test_simulation_profile_c_ipc_02_state_mode_drive_stop_and_inhibit_truth_tab
             assert st2['transitionState'] == 'idle'
 
             # Flat C-IPC-02 drive clamps excess linear/angular via CommandGate
-            d_resp = op_call({
-                'op': 'drive', 'seq': 1, 'linearMps': 0.5, 'angularRadps': 0.0, 'leaseDurationMs': 200,
-                'gateEpoch': st2['gateEpoch'], 'modeGeneration': st2['modeGeneration'],
-            })
+            d_resp = op_call(
+                {
+                    'op': 'drive',
+                    'seq': 1,
+                    'linearMps': 0.5,
+                    'angularRadps': 0.0,
+                    'leaseDurationMs': 200,
+                    'gateEpoch': st2['gateEpoch'],
+                    'modeGeneration': st2['modeGeneration'],
+                }
+            )
             assert d_resp['ok'] is True
             assert d_resp['accepted'] is True
             assert d_resp['clampedLinearMps'] == pytest.approx(0.15)
             assert d_resp['clampedAngularRadps'] == pytest.approx(0.0)
 
             # Wrong gateEpoch and stale/duplicate seq rejected without zeroing active velocity
-            bad_epoch = op_call({
-                'op': 'drive', 'seq': 2, 'linearMps': 0.1, 'angularRadps': 0.0, 'leaseDurationMs': 200,
-                'gateEpoch': 'wrong-epoch', 'modeGeneration': st2['modeGeneration'],
-            })
+            bad_epoch = op_call(
+                {
+                    'op': 'drive',
+                    'seq': 2,
+                    'linearMps': 0.1,
+                    'angularRadps': 0.0,
+                    'leaseDurationMs': 200,
+                    'gateEpoch': 'wrong-epoch',
+                    'modeGeneration': st2['modeGeneration'],
+                }
+            )
             assert bad_epoch['accepted'] is False
-            stale_seq = op_call({
-                'op': 'drive', 'seq': 1, 'linearMps': 0.05, 'angularRadps': 0.0, 'leaseDurationMs': 200,
-                'gateEpoch': st2['gateEpoch'], 'modeGeneration': st2['modeGeneration'],
-            })
+            stale_seq = op_call(
+                {
+                    'op': 'drive',
+                    'seq': 1,
+                    'linearMps': 0.05,
+                    'angularRadps': 0.0,
+                    'leaseDurationMs': 200,
+                    'gateEpoch': st2['gateEpoch'],
+                    'modeGeneration': st2['modeGeneration'],
+                }
+            )
             assert stale_seq['accepted'] is False
             assert profile.gate.output() == pytest.approx((0.15, 0.0))
             assert profile._limiter.output(monotonic_ns() / 1e9) == pytest.approx((0.15, 0.0))
@@ -539,18 +621,22 @@ def test_physical_motion_gate_supervised_manual_c3_timing_zero_stop_and_clear_in
     from struct import Struct
     from amr_bringup.physical_link import HEALTH, Kind
     from amr_bringup.physical_robot_adapter import (
-        DRIVE_NS, MANUAL_LOCAL_LEASE_NS, PhysicalMotionGate,
+        DRIVE_NS,
+        MANUAL_LOCAL_LEASE_NS,
+        PhysicalMotionGate,
     )
     from test_u3_physical_adapter import CONTROLLER, KEY, start
 
     log_path = tmp_path / 'physical_manual.log'
     now, peer, adapter = start(log_path=log_path)
     try:
+
         def push_stationary(seq_num, wl=0.0, wr=0.0):
             peer.health(now[0])
             for sector in range(2):
                 peer.post(
-                    Kind.OBSERVATION, seq_num,
+                    Kind.OBSERVATION,
+                    seq_num,
                     Struct('!BQIBB180H').pack(1, now[0], seq_num, sector, 2, *([1000] * 180)),
                 )
             peer.post(Kind.OBSERVATION, seq_num, Struct('!BQ4f').pack(2, now[0], 0.0, 0.0, wl, wr))
@@ -661,7 +747,8 @@ def test_physical_runtime_operator_socket_secret_isolation_and_cleanup(tmp_path)
         peer.health(now[0])
         for sector in range(2):
             peer.post(
-                Kind.OBSERVATION, seq_num,
+                Kind.OBSERVATION,
+                seq_num,
                 Struct('!BQIBB180H').pack(1, now[0], seq_num, sector, 2, *([1000] * 180)),
             )
         peer.post(Kind.OBSERVATION, seq_num, Struct('!BQ4f').pack(2, now[0], 0.0, 0.0, 0.0, 0.0))
@@ -802,7 +889,9 @@ def test_physical_manual_lease_with_real_cpp_controller_fixture():
 
 def test_u1_edge_cases_streamed_map_server_ros_live_pose_and_ipc_rejections(tmp_path):
     from amr_bringup.laptop_mapping_node import (
-        LaptopMappingService, RosSlamBridge, StreamedMapServer,
+        LaptopMappingService,
+        RosSlamBridge,
+        StreamedMapServer,
     )
     from amr_bringup.simulation_fixture import SimulationFixture
 
@@ -910,7 +999,8 @@ def test_u1_edge_cases_physical_gate_and_runtime_rejections(tmp_path):
         peer.health(now[0])
         for sector in range(2):
             peer.post(
-                Kind.OBSERVATION, seq_num,
+                Kind.OBSERVATION,
+                seq_num,
                 Struct('!BQIBB180H').pack(1, now[0], seq_num, sector, 2, *([1000] * 180)),
             )
         peer.post(Kind.OBSERVATION, seq_num, Struct('!BQ4f').pack(2, now[0], 0.0, 0.0, wl, wr))
@@ -937,13 +1027,9 @@ def test_u1_edge_cases_physical_gate_and_runtime_rejections(tmp_path):
             assert gate.confirm_stationary(adapter.health(now[0])['wheel_feedback'].sample) is True
             # Invalid fencing / NaN / bad leaseDurationMs rejected cleanly
             assert gate.admit_manual_drive(seq=1, linear_mps=float('nan'), angular_radps=0.0)['accepted'] is False
-            bad_lease = gate.admit_manual_drive(
-                seq=1, linear_mps=0.1, angular_radps=0.0, lease_duration_ms=999
-            )
+            bad_lease = gate.admit_manual_drive(seq=1, linear_mps=0.1, angular_radps=0.0, lease_duration_ms=999)
             assert bad_lease['accepted'] is False
-            bad_epoch = gate.admit_manual_drive(
-                seq=1, linear_mps=0.1, angular_radps=0.0, gate_epoch='wrong'
-            )
+            bad_epoch = gate.admit_manual_drive(seq=1, linear_mps=0.1, angular_radps=0.0, gate_epoch='wrong')
             assert bad_epoch['accepted'] is False
             # Second drive while waiting_for_permission refreshes local deadline cleanly
             peer.respond = False

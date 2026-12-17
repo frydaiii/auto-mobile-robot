@@ -1,4 +1,5 @@
 """TDD tests for the Frontier Cluster + Utility Explorer."""
+
 from amr_bringup.laptop_mapping_models import OccupancyGrid, PoseEstimate
 from amr_bringup.laptop_mapping_planner import ExplorationPlanner
 
@@ -73,9 +74,7 @@ def test_utility_balances_information_gain_against_path_distance():
     grid_a = _make_grid(25, 25, unknown=unknown_a)
     pose_a = PoseEstimate('map', 0.55, 1.25, 0.0, True, 1_000)
 
-    planner_a = ExplorationPlanner(
-        min_frontier_cells=3, gain_weight=1.0, distance_weight=1.0
-    )
+    planner_a = ExplorationPlanner(min_frontier_cells=3, gain_weight=1.0, distance_weight=1.0)
     decision_a = planner_a.propose(grid_a, pose_a, live_obstacles=set())
     assert decision_a.status == 'exploring'
     assert planner_a.last_selected_utility is not None
@@ -87,9 +86,7 @@ def test_utility_balances_information_gain_against_path_distance():
     grid_b = _make_grid(60, 20, unknown=unknown_b)
     pose_b = PoseEstimate('map', 0.55, 1.05, 0.0, True, 2_000)
 
-    planner_b = ExplorationPlanner(
-        min_frontier_cells=3, gain_weight=1.0, distance_weight=1.0
-    )
+    planner_b = ExplorationPlanner(min_frontier_cells=3, gain_weight=1.0, distance_weight=1.0)
     decision_b = planner_b.propose(grid_b, pose_b, live_obstacles=set())
     assert decision_b.status == 'exploring'
     assert decision_b.target_cell is not None
@@ -195,7 +192,6 @@ def test_nav2_repeated_failures_blacklist_unreachable_cluster_and_pick_alternate
     now = [0.0]
 
     class SelectiveNav2:
-
         def plan_path(self, start, goal_xy, frame_id):
             if goal_xy[0] > 1.3:
                 return None

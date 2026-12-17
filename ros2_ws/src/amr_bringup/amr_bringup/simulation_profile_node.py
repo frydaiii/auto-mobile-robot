@@ -1,4 +1,5 @@
 """Local simulation profile boundary. The simulator receives only expiring leases."""
+
 from dataclasses import asdict
 from fcntl import LOCK_EX, LOCK_NB, flock
 import json
@@ -18,8 +19,14 @@ from std_msgs.msg import Bool, String
 
 from .command_gate import CommandGate
 from .simulation_adapter import Imu, Lidar, Observation, RobotObservations, WheelFeedback, finite
-from .simulation_mode_gate import (ModeDriveAdmission, MotionAuthorization, ResumeRequest,
-                                   STATIONARY_RAD_S, SimulationModeGate, ZERO)
+from .simulation_mode_gate import (
+    ModeDriveAdmission,
+    MotionAuthorization,
+    ResumeRequest,
+    STATIONARY_RAD_S,
+    SimulationModeGate,
+    ZERO,
+)
 
 
 LEASE_NS = 50_000_000
@@ -94,8 +101,9 @@ class OperatorRequests:
         self.listener.setblocking(False)
         bound = False
         try:
-            self._lock = os.open(path.with_suffix('.lock'),
-                                 os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            self._lock = os.open(
+                path.with_suffix('.lock'), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600
+            )
             flock(self._lock, LOCK_EX | LOCK_NB)
             self._remove_stale_socket()
             self.listener.bind(str(path))
@@ -212,20 +220,27 @@ class SimulationProfile(Node):
         self._observation = self.create_publisher(String, '~/observation', obs_qos)
         for side in BUMPER_NAMES:
             self.create_subscription(
-                Bool, f'/bumper/{side}',
-                lambda msg, side=side: self._limiter.receive_bumper(
-                    side, msg.data, monotonic_ns() / 1e9),
-                qos_profile_sensor_data)
+                Bool,
+                f'/bumper/{side}',
+                lambda msg, side=side: self._limiter.receive_bumper(side, msg.data, monotonic_ns() / 1e9),
+                qos_profile_sensor_data,
+            )
         steady = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(0.01, self.tick, clock=steady)
         self.create_timer(0.2, self.publish_status, clock=steady)
 
     def _limits(self):
-        defaults = {'linear_limit': 0.15, 'angular_limit': 0.6, 'timeout': 0.5,
-                    'wheel_radius': 0.0325, 'wheel_separation': 0.220,
-                    'max_wheel_rpm': 60.0, 'require_bumpers': True, 'bumper_timeout': 0.5}
-        return {name: self.declare_parameter(name, default).value
-                for name, default in defaults.items()}
+        defaults = {
+            'linear_limit': 0.15,
+            'angular_limit': 0.6,
+            'timeout': 0.5,
+            'wheel_radius': 0.0325,
+            'wheel_separation': 0.220,
+            'max_wheel_rpm': 60.0,
+            'require_bumpers': True,
+            'bumper_timeout': 0.5,
+        }
+        return {name: self.declare_parameter(name, default).value for name, default in defaults.items()}
 
     def _connect(self):
         if self._native_started:
@@ -320,8 +335,7 @@ class SimulationProfile(Node):
         limited = self._limiter.output(now / 1e9) if deadline else ZERO
         expiry = min(deadline, now + LEASE_NS) if deadline and limited != ZERO else now + LEASE_NS
         self._sequence += 1
-        self._send_native(f'lease {self.gate.epoch} {self._sequence} {expiry} '
-                          f'{limited[0]} {limited[1]}')
+        self._send_native(f'lease {self.gate.epoch} {self._sequence} {expiry} {limited[0]} {limited[1]}')
 
     def _drive_request(self, request, issuer):
         command = ModeDriveAdmission(**request['command'])
@@ -335,13 +349,19 @@ class SimulationProfile(Node):
         st = self.state()
         if not self._receiver_bound or st['hardwareInhibited']:
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': st['faultReason'] or 'hardware inhibited',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': st['faultReason'] or 'hardware inhibited',
             }
         if self.gate.mode != 'manual':
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': 'not in manual mode',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': 'not in manual mode',
             }
         req_epoch = request.get('gateEpoch', self.gate.epoch)
         req_gen = request.get('modeGeneration', self.gate.generation)
@@ -362,8 +382,11 @@ class SimulationProfile(Node):
             or not finite(angular)
         ):
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': 'invalid drive parameters or stale fencing',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': 'invalid drive parameters or stale fencing',
             }
         now_sec = now / 1e9
         prev_received, prev_command = self._limiter._received, self._limiter._command
@@ -382,8 +405,11 @@ class SimulationProfile(Node):
             self._limiter._received = prev_received
             self._limiter._command = prev_command
             return {
-                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
-                'clampedAngularRadps': 0.0, 'reason': 'drive rejected by gate',
+                'ok': True,
+                'accepted': False,
+                'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': 'drive rejected by gate',
             }
         return {
             'ok': True,
@@ -410,12 +436,7 @@ class SimulationProfile(Node):
             stationary = False
         unfresh = [k for k, v in health.items() if v.status != 'fresh']
         bumper_blocked = self._limiter.require_bumpers and not self._limiter._bumpers_clear(now / 1e9)
-        hardware_inhibited = (
-            (not self._receiver_bound)
-            or (snap.fault is not None)
-            or bool(unfresh)
-            or bumper_blocked
-        )
+        hardware_inhibited = (not self._receiver_bound) or (snap.fault is not None) or bool(unfresh) or bumper_blocked
         if snap.fault is not None:
             fault_reason = snap.fault.cause
         elif not self._receiver_bound:
@@ -471,12 +492,15 @@ class SimulationProfile(Node):
                 st = self.state()
                 if st['hardwareInhibited']:
                     return {
-                        'ok': True, 'accepted': False,
-                        'transitionState': st['transitionState'], 'reason': st['faultReason'],
+                        'ok': True,
+                        'accepted': False,
+                        'transitionState': st['transitionState'],
+                        'reason': st['faultReason'],
                     }
                 accepted = self.gate.request_mode(request['mode'])
                 return {
-                    'ok': True, 'accepted': accepted,
+                    'ok': True,
+                    'accepted': accepted,
                     'transitionState': self.gate.transition_state,
                     'reason': None if accepted else 'mode switch rejected',
                 }

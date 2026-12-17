@@ -6,8 +6,17 @@ from math import pi
 from struct import Struct
 
 from amr_bringup.physical_link import (
-    ACK, DRIVE, DRIVE_PERMISSION, HEALTH, HELLO_CHALLENGE, HELLO_CONFIRM, HELLO_INIT,
-    Kind, ZERO_ID, decode, encode,
+    ACK,
+    DRIVE,
+    DRIVE_PERMISSION,
+    HEALTH,
+    HELLO_CHALLENGE,
+    HELLO_CONFIRM,
+    HELLO_INIT,
+    Kind,
+    ZERO_ID,
+    decode,
+    encode,
 )
 from amr_bringup.physical_robot_adapter import PhysicalMotionGate, PhysicalRobotAdapter
 from amr_bringup.simulation_mode_gate import ModeDriveAdmission, MotionAuthorization, ResumeRequest
@@ -35,12 +44,12 @@ class Peer:
         if kind == Kind.HELLO_INIT:
             _, _, nonce = HELLO_INIT.unpack(decode(packet, KEY).payload)
             self.nonce = nonce
-            self.incoming.append(encode(Kind.HELLO_CHALLENGE, ZERO_ID, 0,
-                HELLO_CHALLENGE.pack(1, CONTROLLER, b'z' * 16, nonce), KEY))
+            self.incoming.append(
+                encode(Kind.HELLO_CHALLENGE, ZERO_ID, 0, HELLO_CHALLENGE.pack(1, CONTROLLER, b'z' * 16, nonce), KEY)
+            )
         elif kind == Kind.HELLO_CONFIRM:
             self.epoch = packet[4:20]
-            self.key = hmac.digest(KEY, b'c3-sess-v1' + self.epoch + CONTROLLER +
-                                   self.nonce + b'z' * 16, 'sha256')
+            self.key = hmac.digest(KEY, b'c3-sess-v1' + self.epoch + CONTROLLER + self.nonce + b'z' * 16, 'sha256')
             epoch, _ = HELLO_CONFIRM.unpack(decode(packet, self.key).payload)
             assert epoch == self.epoch
             self.health(1_000_000_000)
@@ -59,26 +68,23 @@ class Peer:
 
     def health(self, time):
         self.last_health += 1
-        self.post(Kind.HEALTH, self.last_health,
-                  HEALTH.pack(time, CONTROLLER, 1, 1, 1, 0, 0))
+        self.post(Kind.HEALTH, self.last_health, HEALTH.pack(time, CONTROLLER, 1, 1, 1, 0, 0))
 
     def streams(self, time, sequence=1):
         for sector in range(2):
             spec = Struct('!BQI BB 180H')
-            self.post(Kind.OBSERVATION, sequence,
-                      spec.pack(1, time, sequence, sector, 2, *([1000] * 180)))
-        self.post(Kind.OBSERVATION, sequence,
-                  Struct('!BQ4f').pack(2, time, 0.25, -0.25, 0.1, 0.2))
-        self.post(Kind.OBSERVATION, sequence,
-                  Struct('!BQ6f').pack(3, time, 0, 0, 0.1, 0, 0, 9.8))
+            self.post(Kind.OBSERVATION, sequence, spec.pack(1, time, sequence, sector, 2, *([1000] * 180)))
+        self.post(Kind.OBSERVATION, sequence, Struct('!BQ4f').pack(2, time, 0.25, -0.25, 0.1, 0.2))
+        self.post(Kind.OBSERVATION, sequence, Struct('!BQ6f').pack(3, time, 0, 0, 0.1, 0, 0, 9.8))
 
 
 def start(log_path=None):
     now = [1_000_000_000]
     peer = Peer()
     nonces = iter(bytes([i]) * 16 for i in range(1, 9))
-    adapter = PhysicalRobotAdapter(KEY, 'laptop', peer, clock=lambda: now[0],
-                                   random_bytes=lambda count: next(nonces), log_path=log_path)
+    adapter = PhysicalRobotAdapter(
+        KEY, 'laptop', peer, clock=lambda: now[0], random_bytes=lambda count: next(nonces), log_path=log_path
+    )
     for _ in range(3):
         adapter.poll()
     assert adapter.connected
@@ -146,13 +152,30 @@ def test_gate_reconnect_keeps_fault_and_requires_new_authorization():
     adapter.poll()
     initial = gate.snapshot()
     assert gate.acknowledge(initial.gate_epoch, initial.fault.fault_id)
-    req = ResumeRequest('r1', 'session', initial.gate_epoch, initial.generation,
-                        initial.fault.fault_id, initial.fault.revision, 'authorization', True,
-                        now[0] + 1_000_000_000)
+    req = ResumeRequest(
+        'r1',
+        'session',
+        initial.gate_epoch,
+        initial.generation,
+        initial.fault.fault_id,
+        initial.fault.revision,
+        'authorization',
+        True,
+        now[0] + 1_000_000_000,
+    )
     assert gate.resume(req) == 'accepted'
     adapter.poll()
-    command = ModeDriveAdmission(initial.gate_epoch, initial.generation, 'autonomous',
-                                 1, now[0] + 100_000_000, 0.2, 0.0, 'session', 'authorization')
+    command = ModeDriveAdmission(
+        initial.gate_epoch,
+        initial.generation,
+        'autonomous',
+        1,
+        now[0] + 100_000_000,
+        0.2,
+        0.0,
+        'session',
+        'authorization',
+    )
     assert gate.admit(command, 'autonomous')
     assert peer.outbound[-1] == Kind.DRIVE
     assert peer.last_drive[-1] == now[0] + 100_000_000
@@ -193,9 +216,17 @@ def test_renewal_uses_the_controller_expiry_even_after_loss():
     adapter.poll()
     initial = gate.snapshot()
     assert gate.acknowledge(initial.gate_epoch, initial.fault.fault_id)
-    request = ResumeRequest('r1', 'session', initial.gate_epoch, initial.generation,
-                            initial.fault.fault_id, initial.fault.revision, 'authorization', True,
-                            now[0] + 10_000_000_000)
+    request = ResumeRequest(
+        'r1',
+        'session',
+        initial.gate_epoch,
+        initial.generation,
+        initial.fault.fault_id,
+        initial.fault.revision,
+        'authorization',
+        True,
+        now[0] + 10_000_000_000,
+    )
     assert gate.resume(request) == 'accepted'
     adapter.poll()
     adapter.maintain_authority(2_500_000_000)
@@ -211,15 +242,29 @@ def _grant(adapter, clock, peer, *, ack=True):
     initial = gate.snapshot()
     assert gate.acknowledge(initial.gate_epoch, initial.fault.fault_id)
     authorization = ResumeRequest(
-        'r', 'session', initial.gate_epoch, initial.generation, initial.fault.fault_id,
-        initial.fault.revision, 'auth', True, clock[0] + 10_000_000_000,
+        'r',
+        'session',
+        initial.gate_epoch,
+        initial.generation,
+        initial.fault.fault_id,
+        initial.fault.revision,
+        'auth',
+        True,
+        clock[0] + 10_000_000_000,
     )
     peer.respond = ack
     assert gate.resume(authorization) == 'accepted'
     adapter.poll()
     command = ModeDriveAdmission(
-        initial.gate_epoch, initial.generation, 'autonomous', 1,
-        clock[0] + 150_000_000, 0.1, 0.0, 'session', 'auth',
+        initial.gate_epoch,
+        initial.generation,
+        'autonomous',
+        1,
+        clock[0] + 150_000_000,
+        0.1,
+        0.0,
+        'session',
+        'auth',
     )
     return gate, authorization, command
 
@@ -269,7 +314,8 @@ def test_discarded_packets_are_rate_limited_in_local_log(tmp_path):
         adapter.poll()
         records = [json.loads(line) for line in path.read_text().splitlines()]
         assert [record['cause'] for record in records] == [
-            'discarded malformed C3 datagram', 'discarded invalid C3 frame',
+            'discarded malformed C3 datagram',
+            'discarded invalid C3 frame',
         ]
         assert records[-1]['controllerEpoch'] == CONTROLLER.hex()
         assert records[-1]['connectionEpoch'] == peer.epoch.hex()
@@ -379,7 +425,12 @@ def test_new_authorization_after_stop_still_requires_eligible_pose_and_epoch():
     gate.revoke()
     current = gate.snapshot()
     proposed = MotionAuthorization(
-        'session', 'auth-2', current.gate_epoch, current.generation, True, now[0] + 1_000_000_000,
+        'session',
+        'auth-2',
+        current.gate_epoch,
+        current.generation,
+        True,
+        now[0] + 1_000_000_000,
     )
     assert not gate.authorize(replace(proposed, localization_valid=False))
     assert gate.authorize(proposed)

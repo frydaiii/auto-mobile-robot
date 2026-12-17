@@ -1,4 +1,5 @@
 """Tests for ROS 2 nav2_navfn_planner integration, configuration, launch, and action client."""
+
 import importlib.util
 from pathlib import Path
 import threading
@@ -66,11 +67,13 @@ def test_nav2_planner_launch_and_laptop_mapping_opt_in(tmp_path):
     ld = nav2_mod.generate_launch_description()
     assert ld is not None
     ctx = LaunchContext()
-    ctx.launch_configurations.update({
-        'use_sim_time': 'true',
-        'nav2_params_file': str(Path(__file__).resolve().parents[1] / 'config' / 'nav2_planner.yaml'),
-        'autostart': 'true',
-    })
+    ctx.launch_configurations.update(
+        {
+            'use_sim_time': 'true',
+            'nav2_params_file': str(Path(__file__).resolve().parents[1] / 'config' / 'nav2_planner.yaml'),
+            'autostart': 'true',
+        }
+    )
     nodes = nav2_mod.launch_setup(ctx)
     assert len(nodes) == 2
     assert all(isinstance(n, Node) for n in nodes)
@@ -82,13 +85,15 @@ def test_nav2_planner_launch_and_laptop_mapping_opt_in(tmp_path):
     secure = tmp_path / 'rt_nav2'
     secure.mkdir(mode=0o700)
     ctx_laptop = LaunchContext()
-    ctx_laptop.launch_configurations.update({
-        'runtime_dir': str(secure),
-        'map_root': str(tmp_path / 'maps'),
-        'profile_id': 'simulation',
-        'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
-        'with_nav2_planner': 'true',
-    })
+    ctx_laptop.launch_configurations.update(
+        {
+            'runtime_dir': str(secure),
+            'map_root': str(tmp_path / 'maps'),
+            'profile_id': 'simulation',
+            'config_file': str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml'),
+            'with_nav2_planner': 'true',
+        }
+    )
     actions = laptop_mod.launch_setup(ctx_laptop)
     assert len(actions) == 2
     assert isinstance(actions[1], IncludeLaunchDescription)
@@ -412,8 +417,7 @@ def test_nav2_planner_client_non_blocking_mode_completes_without_stalling():
     stop_event = threading.Event()
     thread = threading.Thread(
         target=lambda: [
-            server_exec.spin_once(timeout_sec=0.01)
-            for _ in iter(lambda: stop_event.is_set() or not rclpy.ok(), True)
+            server_exec.spin_once(timeout_sec=0.01) for _ in iter(lambda: stop_event.is_set() or not rclpy.ok(), True)
         ],
         daemon=True,
     )
@@ -476,12 +480,19 @@ def test_laptop_mapping_service_renews_drive_lease_across_lidar_jitter_gap(tmp_p
     def push_all():
         seq[0] += 1
         s = seq[0]
-        adapter.accept(Observation(adapter.epoch, 'wheel_feedback', s, now[0], 'base_link',
-                                   WheelFeedback(0.0, 0.0, 0.0, 0.0), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'imu', s, now[0], 'imu_link',
-                                   Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]))
-        adapter.accept(Observation(adapter.epoch, 'lidar', s, now[0], 'lidar_link',
-                                   Lidar(-pi, pi / 4.0, 0.15, 3.0, (1.5,) * 8), now[0]))
+        adapter.accept(
+            Observation(
+                adapter.epoch, 'wheel_feedback', s, now[0], 'base_link', WheelFeedback(0.0, 0.0, 0.0, 0.0), now[0]
+            )
+        )
+        adapter.accept(
+            Observation(adapter.epoch, 'imu', s, now[0], 'imu_link', Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0])
+        )
+        adapter.accept(
+            Observation(
+                adapter.epoch, 'lidar', s, now[0], 'lidar_link', Lidar(-pi, pi / 4.0, 0.15, 3.0, (1.5,) * 8), now[0]
+            )
+        )
 
     push_all()
     assert gate.request_mode('autonomous')
@@ -499,9 +510,12 @@ def test_laptop_mapping_service_renews_drive_lease_across_lidar_jitter_gap(tmp_p
         gate=gate,
         backend=SlamToolboxBackendAdapter(width=40, height=40, resolution=0.10),
     ) as svc:
-        assert svc.handle_operator_payload(
-            {'requestId': 'j1', 'command': 'create-map', 'mapSelector': 'JitterMap'}
-        )['disposition'] == 'accepted'
+        assert (
+            svc.handle_operator_payload({'requestId': 'j1', 'command': 'create-map', 'mapSelector': 'JitterMap'})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         assert svc.handle_operator_payload({'requestId': 'j2', 'command': 'start'})['disposition'] == 'accepted'
         svc.backend.select_new_map(svc.status_snapshot()['mapId'], origin=(-2.0, -2.0))
 
@@ -515,14 +529,24 @@ def test_laptop_mapping_service_renews_drive_lease_across_lidar_jitter_gap(tmp_p
         for _ in range(4):
             seq[0] += 1
             now[0] += 115_000_000
-            adapter.accept(Observation(adapter.epoch, 'wheel_feedback', seq[0], now[0], 'base_link',
-                                       WheelFeedback(0.0, 0.0, 0.0, 0.0), now[0]))
-            adapter.accept(Observation(adapter.epoch, 'imu', seq[0], now[0], 'imu_link',
-                                       Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]))
+            adapter.accept(
+                Observation(
+                    adapter.epoch,
+                    'wheel_feedback',
+                    seq[0],
+                    now[0],
+                    'base_link',
+                    WheelFeedback(0.0, 0.0, 0.0, 0.0),
+                    now[0],
+                )
+            )
+            adapter.accept(
+                Observation(
+                    adapter.epoch, 'imu', seq[0], now[0], 'imu_link', Imu((0.0, 0.0, 0.0), (0.0, 0.0, 9.81)), now[0]
+                )
+            )
             svc.step_once()
             snap = svc.status_snapshot()
             assert snap['phase'] == 'running'
             assert snap['faultReason'] is None
             assert snap['motionState'] == 'forwarding'
-
-

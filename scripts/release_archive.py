@@ -1,4 +1,3 @@
-
 """Assemble and verify the allowlisted, relocatable AMR release archive."""
 
 import hashlib
@@ -14,15 +13,24 @@ MANIFEST = "release-manifest.json"
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?"
 ROS_PACKAGES = ("amr_bringup", "amr_description", "amr_simulation")
 ROS_COMMANDS = {
-    "amr_web_gateway", "command_gate", "hardware_feedback", "laptop_mapping", "laptop_mapping_operator",
-    "physical_mapping", "simulation_profile", "simulation_operator",
+    "amr_web_gateway",
+    "command_gate",
+    "hardware_feedback",
+    "laptop_mapping",
+    "laptop_mapping_operator",
+    "physical_mapping",
+    "simulation_profile",
+    "simulation_operator",
 }
 FIXED_PAYLOADS = {
-    "firmware/amr_robot_controller.bin", "docs/COMMISSIONING.md",
+    "firmware/amr_robot_controller.bin",
+    "docs/COMMISSIONING.md",
     "docs/release-packaging.md",
 }
 REQUIRED_PAYLOADS = FIXED_PAYLOADS | {
-    "ros/setup.bash", "ros/lib/amr_bringup/simulation_profile", "ros/lib/amr_bringup/physical_mapping",
+    "ros/setup.bash",
+    "ros/lib/amr_bringup/simulation_profile",
+    "ros/lib/amr_bringup/physical_mapping",
     "ros/lib/amr_bringup/amr_web_gateway",
     "ros/share/amr_bringup/web_static/index.html",
     "ros/share/amr_bringup/web_static/asset-manifest.json",
@@ -30,7 +38,7 @@ REQUIRED_PAYLOADS = FIXED_PAYLOADS | {
 
 
 def _archive_version(path):
-    match = re.fullmatch(fr"amr-({VERSION})\.tar\.gz", path.name)
+    match = re.fullmatch(rf"amr-({VERSION})\.tar\.gz", path.name)
     if not match:
         raise ValueError("archive name must use amr-<version>.tar.gz")
     return match[1]
@@ -82,9 +90,13 @@ def _allowed(name):
     if parts[2] == "amr_bringup" and re.fullmatch(r"web_static/[A-Za-z0-9_.-]+", remainder):
         return True
     return remainder in {
-        "config/bridge.yaml", "config/hardware.yaml", "config/laptop_mapping.yaml",
-        "config/laptop_mapping_fixtures.yaml", "config/mapping.rviz",
-        "config/nav2_planner.yaml", "config/physical_mapping.template.yaml",
+        "config/bridge.yaml",
+        "config/hardware.yaml",
+        "config/laptop_mapping.yaml",
+        "config/laptop_mapping_fixtures.yaml",
+        "config/mapping.rviz",
+        "config/nav2_planner.yaml",
+        "config/physical_mapping.template.yaml",
         "config/slam.yaml",
     }
 
@@ -112,8 +124,12 @@ def _validate_layout(entries):
         target = record.get("linkTarget")
         if target is None:
             continue
-        if (not target or posixpath.isabs(target) or "\\" in target
-                or any(ord(char) < 32 or ord(char) == 127 for char in target)):
+        if (
+            not target
+            or posixpath.isabs(target)
+            or "\\" in target
+            or any(ord(char) < 32 or ord(char) == 127 for char in target)
+        ):
             raise ValueError(f"unsafe link in archive: {name}")
         destination = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
         if destination == ".." or destination.startswith("../"):
@@ -129,9 +145,7 @@ def _validate_layout(entries):
             elif component not in ("", "."):
                 current /= component
             if str(current) != "." and (
-                str(current) in entries or not any(
-                    candidate.startswith(f"{current}/") for candidate in entries
-                )
+                str(current) in entries or not any(candidate.startswith(f"{current}/") for candidate in entries)
             ):
                 raise ValueError(f"unsafe link traversal in archive: {name}")
 
@@ -176,8 +190,10 @@ def write_archive(staging_dir, archive, release_inputs):
     version = _archive_version(archive)
     entries = _staged_payloads(staging)
     manifest = {
-        "version": version, "sourceRevision": release_inputs["C4"]["sourceRevision"],
-        "providers": release_inputs, "payloads": entries,
+        "version": version,
+        "sourceRevision": release_inputs["C4"]["sourceRevision"],
+        "providers": release_inputs,
+        "payloads": entries,
     }
     manifest_bytes = json.dumps(manifest, sort_keys=True, indent=2).encode() + b"\n"
     with tarfile.open(archive, "x:gz") as output:
@@ -238,8 +254,11 @@ def verify_archive(archive, evidence, *, destination=None):
             if hashlib.sha256(data).hexdigest() != evidence.get("manifestSha256"):
                 raise ValueError("manifest digest mismatch")
             manifest = json.loads(data)
-            if (not isinstance(manifest, dict) or manifest.get("version") != _archive_version(archive)
-                    or manifest.get("payloads") != entries):
+            if (
+                not isinstance(manifest, dict)
+                or manifest.get("version") != _archive_version(archive)
+                or manifest.get("payloads") != entries
+            ):
                 raise ValueError("release manifest does not describe the verified archive payloads")
             if destination is not None:
                 target = Path(destination)

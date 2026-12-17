@@ -6,9 +6,15 @@
 #include <string>
 #include <vector>
 
-#define check(condition) do { if (!(condition)) { std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition); return 1; } } while (false)
+#define check(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition);                                     \
+            return 1;                                                                                        \
+        }                                                                                                    \
+    } while (false)
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
     using namespace amr;
     check(argc == 2);
     std::ifstream fixture(argv[1]);
@@ -23,7 +29,8 @@ int main(int argc, char** argv) {
     for (std::uint8_t i = 0; i < 32; ++i) {
         key[i] = i;
         payload[i] = i + 16;
-        if (i < 16) epoch[i] = i;
+        if (i < 16)
+            epoch[i] = i;
     }
     Packet packet{};
     check(encode(packet, Kind::stop, epoch, 42, payload.data(), payload.size(), key));
@@ -55,8 +62,8 @@ int main(int argc, char** argv) {
     std::copy(challenge_nonce.begin(), challenge_nonce.end(), confirm_payload.begin() + 16);
     Key session_key{};
     check(derive_key(session_key, key, second_connection, controller, laptop_nonce, challenge_nonce));
-    check(encode(confirm, Kind::hello_confirm, second_connection, 0,
-                 confirm_payload.data(), confirm_payload.size(), session_key));
+    check(encode(confirm, Kind::hello_confirm, second_connection, 0, confirm_payload.data(),
+                 confirm_payload.size(), session_key));
     check(!handshake.confirm(confirm.bytes.data(), confirm.size - 1, 11));
     check(handshake.confirm(confirm.bytes.data(), confirm.size, 11));
     check(handshake.epoch() == second_connection && handshake.key() == session_key);

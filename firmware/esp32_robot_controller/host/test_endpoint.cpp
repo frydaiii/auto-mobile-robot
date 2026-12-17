@@ -4,18 +4,19 @@
 #include <cstdio>
 #include <limits>
 
-#define check(condition)                                                                                      \
-    do {                                                                                                      \
-        if (!(condition)) {                                                                                   \
-            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition);                                      \
-            return 1;                                                                                         \
-        }                                                                                                     \
+#define check(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #condition);                                     \
+            return 1;                                                                                        \
+        }                                                                                                    \
     } while (false)
 
 int main() {
     using namespace amr;
     Key psk{};
-    for (std::uint8_t i = 0; i < 32; ++i) psk[i] = static_cast<std::uint8_t>(i + 1);
+    for (std::uint8_t i = 0; i < 32; ++i)
+        psk[i] = static_cast<std::uint8_t>(i + 1);
     const Id peer{'l'}, controller{2}, laptop_nonce{3}, challenge_nonce{4}, epoch{5};
     const Id session{6}, authority{7}, window_rng{8};
 
@@ -39,7 +40,7 @@ int main() {
     endpoint.scan(scan, 10);
     endpoint.sample(1, std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f}, 10);
     endpoint.sample(2, std::array<float, 6>{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 9.81f}, 10);
-    endpoint.sample(0, std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f}, 10);  // out-of-range stream ignored
+    endpoint.sample(0, std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f}, 10); // out-of-range stream ignored
     endpoint.sample(1, std::array<float, 4>{std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f}, 10);
     Packet drained{};
     check(!endpoint.next(drained));
@@ -51,7 +52,7 @@ int main() {
     std::copy(laptop_nonce.begin(), laptop_nonce.end(), hello.begin() + 18);
     Packet init{}, confirm{};
     check(encode(init, Kind::hello_init, {}, 0, hello.data(), hello.size(), psk));
-    check(endpoint.receive(init, Id{}, 10) == Received::ignored);  // zero nonce rejected
+    check(endpoint.receive(init, Id{}, 10) == Received::ignored); // zero nonce rejected
     check(endpoint.receive(init, challenge_nonce, 10) == Received::accepted);
     check(endpoint.next(drained));
 
@@ -73,7 +74,8 @@ int main() {
     endpoint.sample(2, std::array<float, 6>{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 9.81f}, 20);
     endpoint.tick(20);
     unsigned emitted = 0;
-    while (endpoint.next(drained)) ++emitted;
+    while (endpoint.next(drained))
+        ++emitted;
     check(emitted >= 4);
 
     // Wrong epoch/key command is ignored.
@@ -128,7 +130,8 @@ int main() {
     check(endpoint.next(drained));
 
     // Control queue overflow triggers motor_fault and Received::stop.
-    for (int i = 0; i < 40; ++i) endpoint.receive(init, challenge_nonce, 160 + static_cast<std::uint64_t>(i));
+    for (int i = 0; i < 40; ++i)
+        endpoint.receive(init, challenge_nonce, 160 + static_cast<std::uint64_t>(i));
     check(endpoint.state() == DriveState::inhibited);
     return 0;
 }

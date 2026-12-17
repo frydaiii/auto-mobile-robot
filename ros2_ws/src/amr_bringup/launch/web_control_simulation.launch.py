@@ -1,4 +1,5 @@
 """Unified primary simulation launch with Gazebo Sim, SimulationProfile, LaptopMapping, SLAM, and Web Control UI."""
+
 import os
 from pathlib import Path
 import tempfile
@@ -69,12 +70,18 @@ def launch_setup(context):
             executable='amr_web_gateway',
             name='amr_web_gateway',
             arguments=[
-                '--host', web_host,
-                '--port', web_port,
-                '--profile', 'simulation',
-                '--runtime-dir', str(runtime),
-                '--static-dir', web_static_dir,
-                '--startup-mode', 'autonomous',
+                '--host',
+                web_host,
+                '--port',
+                web_port,
+                '--profile',
+                'simulation',
+                '--runtime-dir',
+                str(runtime),
+                '--static-dir',
+                web_static_dir,
+                '--startup-mode',
+                'autonomous',
             ],
             additional_env={'ROS_AUTOMATIC_DISCOVERY_RANGE': 'LOCALHOST'},
             output='screen',
@@ -86,14 +93,16 @@ def generate_launch_description() -> LaunchDescription:
     bringup_root = Path(__file__).resolve().parents[1]
     default_hw = str(bringup_root / 'config' / 'hardware.yaml')
     default_static = str(bringup_root / 'web_static')
-    return LaunchDescription([
-        DeclareLaunchArgument('gui', default_value='true', choices=['true', 'false']),
-        DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('runtime_dir', default_value='', description='Owner-only 0700 IPC directory'),
-        DeclareLaunchArgument('map_root', default_value='', description='Owner-only 0700 map store directory'),
-        DeclareLaunchArgument('hardware_config', default_value=default_hw),
-        DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
-        DeclareLaunchArgument('web_port', default_value='8080'),
-        DeclareLaunchArgument('web_static_dir', default_value=default_static),
-        OpaqueFunction(function=launch_setup),
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument('gui', default_value='true', choices=['true', 'false']),
+            DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
+            DeclareLaunchArgument('runtime_dir', default_value='', description='Owner-only 0700 IPC directory'),
+            DeclareLaunchArgument('map_root', default_value='', description='Owner-only 0700 map store directory'),
+            DeclareLaunchArgument('hardware_config', default_value=default_hw),
+            DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
+            DeclareLaunchArgument('web_port', default_value='8080'),
+            DeclareLaunchArgument('web_static_dir', default_value=default_static),
+            OpaqueFunction(function=launch_setup),
+        ]
+    )

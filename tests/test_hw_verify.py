@@ -1,4 +1,5 @@
 """Unit tests covering scripts/hw_verify.py (>= 90% branch coverage, zero live hardware required)."""
+
 from contextlib import redirect_stdout
 import io
 import json
@@ -28,41 +29,78 @@ class FakeClient:
 def _healthy():
     return {
         "PING": {
-            "cmd": "PING", "ok": True, "fw": "bench_diag_v1", "encoders_ok": True,
+            "cmd": "PING",
+            "ok": True,
+            "fw": "bench_diag_v1",
+            "encoders_ok": True,
             "pins": dict(hw_verify.EXPECTED_PINS),
         },
         "I2C": {"cmd": "I2C", "addrs": [0x40, 0x68], "motor_found": True, "imu_found": True, "ok": True},
         "IMU": {"cmd": "IMU", "ok": True, "accel_norm": 9.8, "az": 9.7, "gx": 0.01, "gy": -0.01, "gz": 0.01},
         "LIDAR": {
-            "cmd": "LIDAR", "ok": True, "raw_bytes": 10000, "packets": 200, "crc_errors": 0,
-            "pkt_per_sec": 180.0, "hz": 3.5, "valid_points": 500, "min_mm": 160, "max_mm": 3000,
+            "cmd": "LIDAR",
+            "ok": True,
+            "raw_bytes": 10000,
+            "packets": 200,
+            "crc_errors": 0,
+            "pkt_per_sec": 180.0,
+            "hz": 3.5,
+            "valid_points": 500,
+            "min_mm": 160,
+            "max_mm": 3000,
         },
         "MOTOR 0 80 500": {
-            "cmd": "MOTOR", "ok": True, "i2c_ok": True, "stop_ok": True,
-            "delta_left": -900, "delta_right": 0, "post_stop_drift_left": 0, "post_stop_drift_right": 0,
+            "cmd": "MOTOR",
+            "ok": True,
+            "i2c_ok": True,
+            "stop_ok": True,
+            "delta_left": -900,
+            "delta_right": 0,
+            "post_stop_drift_left": 0,
+            "post_stop_drift_right": 0,
         },
         "MOTOR 0 -80 500": {
-            "cmd": "MOTOR", "ok": True, "i2c_ok": True, "stop_ok": True,
-            "delta_left": 900, "delta_right": 0, "post_stop_drift_left": 0, "post_stop_drift_right": 0,
+            "cmd": "MOTOR",
+            "ok": True,
+            "i2c_ok": True,
+            "stop_ok": True,
+            "delta_left": 900,
+            "delta_right": 0,
+            "post_stop_drift_left": 0,
+            "post_stop_drift_right": 0,
         },
         "MOTOR 1 -80 500": {
-            "cmd": "MOTOR", "ok": True, "i2c_ok": True, "stop_ok": True,
-            "delta_left": 0, "delta_right": 900, "post_stop_drift_left": 0, "post_stop_drift_right": 0,
+            "cmd": "MOTOR",
+            "ok": True,
+            "i2c_ok": True,
+            "stop_ok": True,
+            "delta_left": 0,
+            "delta_right": 900,
+            "post_stop_drift_left": 0,
+            "post_stop_drift_right": 0,
         },
         "MOTOR 1 80 500": {
-            "cmd": "MOTOR", "ok": True, "i2c_ok": True, "stop_ok": True,
-            "delta_left": 0, "delta_right": -900, "post_stop_drift_left": 0, "post_stop_drift_right": 0,
+            "cmd": "MOTOR",
+            "ok": True,
+            "i2c_ok": True,
+            "stop_ok": True,
+            "delta_left": 0,
+            "delta_right": -900,
+            "post_stop_drift_left": 0,
+            "post_stop_drift_right": 0,
         },
     }
 
 
 class HwVerifyTest(unittest.TestCase):
     def test_serial_diagnostic_client_open_drain_command_timeout_and_close(self):
-        reads = iter([
-            b"boot noise\n",
-            BlockingIOError(),
-            b"not-json\n{bad json}\n{\"cmd\":\"OTHER\"}\n{\"cmd\":\"PING\",\"ok\":true}\n",
-        ])
+        reads = iter(
+            [
+                b"boot noise\n",
+                BlockingIOError(),
+                b"not-json\n{bad json}\n{\"cmd\":\"OTHER\"}\n{\"cmd\":\"PING\",\"ok\":true}\n",
+            ]
+        )
 
         def fake_read(_fd, _n):
             item = next(reads)
@@ -72,17 +110,19 @@ class HwVerifyTest(unittest.TestCase):
 
         written = []
         now_drain = iter([0.0, 0.1, 0.2, 0.5, 1.0, 1.1, 1.2, 1.3, 1.4])
-        with patch("scripts.hw_verify.os.open", return_value=77), \
-                patch("scripts.hw_verify.termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0]), \
-                patch("scripts.hw_verify.termios.tcsetattr"), \
-                patch("scripts.hw_verify.os.close") as close_mock, \
-                patch("scripts.hw_verify.time.monotonic", side_effect=lambda: next(now_drain, 10.0)), \
-                patch(
-                    "scripts.hw_verify.select.select",
-                    side_effect=[([77], [], []), ([77], [], []), ([77], [], []), ([77], [], [])],
-                ), \
-                patch("scripts.hw_verify.os.read", side_effect=fake_read), \
-                patch("scripts.hw_verify.os.write", side_effect=lambda _fd, data: written.append(data) or len(data)):
+        with (
+            patch("scripts.hw_verify.os.open", return_value=77),
+            patch("scripts.hw_verify.termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0]),
+            patch("scripts.hw_verify.termios.tcsetattr"),
+            patch("scripts.hw_verify.os.close") as close_mock,
+            patch("scripts.hw_verify.time.monotonic", side_effect=lambda: next(now_drain, 10.0)),
+            patch(
+                "scripts.hw_verify.select.select",
+                side_effect=[([77], [], []), ([77], [], []), ([77], [], []), ([77], [], [])],
+            ),
+            patch("scripts.hw_verify.os.read", side_effect=fake_read),
+            patch("scripts.hw_verify.os.write", side_effect=lambda _fd, data: written.append(data) or len(data)),
+        ):
             with hw_verify.SerialDiagnosticClient(port="/dev/ttyTEST") as client:
                 client.open()  # idempotent when already open
                 reply = client.command("PING", "PING", timeout=1.0)
@@ -94,10 +134,12 @@ class HwVerifyTest(unittest.TestCase):
         c = hw_verify.SerialDiagnosticClient(port="/dev/ttyTEST")
         c._fd = 88
         now_to = iter([0.0, 0.01, 0.02, 0.03, 0.04, 0.045, 0.049, 0.1])
-        with patch("scripts.hw_verify.os.write", return_value=5), \
-                patch("scripts.hw_verify.time.monotonic", side_effect=lambda: next(now_to, 1.0)), \
-                patch("scripts.hw_verify.select.select", side_effect=[([], [], []), ([88], [], []), ([88], [], [])]), \
-                patch("scripts.hw_verify.os.read", side_effect=[b"", BlockingIOError()]):
+        with (
+            patch("scripts.hw_verify.os.write", return_value=5),
+            patch("scripts.hw_verify.time.monotonic", side_effect=lambda: next(now_to, 1.0)),
+            patch("scripts.hw_verify.select.select", side_effect=[([], [], []), ([88], [], []), ([88], [], [])]),
+            patch("scripts.hw_verify.os.read", side_effect=[b"", BlockingIOError()]),
+        ):
             with self.assertRaises(TimeoutError):
                 c.command("PING", "PING", timeout=0.05)
 
@@ -180,8 +222,10 @@ class HwVerifyTest(unittest.TestCase):
                 hw_verify.flash_bench_sketch()
 
         # main() text pass, JSON pass, text fail with --flash and --skip-lidar and --with-motors
-        with patch("scripts.hw_verify.SerialDiagnosticClient", return_value=FakeClient(_healthy())), \
-                patch("scripts.hw_verify.flash_bench_sketch") as flash_mock:
+        with (
+            patch("scripts.hw_verify.SerialDiagnosticClient", return_value=FakeClient(_healthy())),
+            patch("scripts.hw_verify.flash_bench_sketch") as flash_mock,
+        ):
             out = io.StringIO()
             with redirect_stdout(out):
                 rc = hw_verify.main(["--flash", "--with-motors"])

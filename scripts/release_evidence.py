@@ -1,4 +1,3 @@
-
 """Validate the C4–C6 inputs that qualify one release candidate."""
 
 from hashlib import sha256
@@ -12,17 +11,27 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import BadZipFile, ZipFile
 
 PROVIDERS = {
-    "C4": ("U1", "simulation", ("C1", "C4"),
-           ("shared-interface-conformance", "manual-simulation-regression",
-            "simulated-bumper-regression"),
-           ("simulation-adapter", "deterministic-test-adapter")),
-    "C5": ("U2", "simulation", ("C1", "C2", "C5", "C7"),
-           ("integrated-mapping", "application-python-coverage"),
-           ("laptop-service", "simulation-entry-point", "operator-instructions")),
-    "C6": ("U3", "physical", ("C1", "C2", "C3", "C6"),
-           ("physical-profile-fixture", "physical-link-fixture"),
-           ("physical-adapter", "physical-entry-point", "firmware",
-            "commissioning-instructions")),
+    "C4": (
+        "U1",
+        "simulation",
+        ("C1", "C4"),
+        ("shared-interface-conformance", "manual-simulation-regression", "simulated-bumper-regression"),
+        ("simulation-adapter", "deterministic-test-adapter"),
+    ),
+    "C5": (
+        "U2",
+        "simulation",
+        ("C1", "C2", "C5", "C7"),
+        ("integrated-mapping", "application-python-coverage"),
+        ("laptop-service", "simulation-entry-point", "operator-instructions"),
+    ),
+    "C6": (
+        "U3",
+        "physical",
+        ("C1", "C2", "C3", "C6"),
+        ("physical-profile-fixture", "physical-link-fixture"),
+        ("physical-adapter", "physical-entry-point", "firmware", "commissioning-instructions"),
+    ),
 }
 PHYSICAL_CHECKS = ("local-wifi", "sensor-timing", "motor-drive", "hardware-stopping")
 SOURCE_REVISION = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
@@ -46,8 +55,7 @@ def _label(value, label):
 
 
 def _entries(value, required, label):
-    if (not isinstance(value, list) or len(value) != len(required)
-            or any(item not in value for item in required)):
+    if not isinstance(value, list) or len(value) != len(required) or any(item not in value for item in required):
         raise ValueError(f"{label} must list the required entries once")
     return list(required)
 
@@ -55,8 +63,7 @@ def _entries(value, required, label):
 def _versions(value, expected, contract):
     versions = _mapping(value, f"{contract} interface versions")
     if set(versions) != set(expected) or any(
-        not isinstance(version, str)
-        or not re.fullmatch(r"1\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version)
+        not isinstance(version, str) or not re.fullmatch(r"1\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version)
         for version in versions.values()
     ):
         raise ValueError(f"{contract} has missing or incompatible interface versions")
@@ -100,8 +107,11 @@ def _evidence(records, contract, provider, required, identity):
         else:
             raise ValueError(f"{contract} has an unrecognized evidence check: {check}")
         normalized = {
-            "check": check, "environment": environment, "outcome": outcome,
-            "profile": provider["profile"], "sourceRevision": provider["sourceRevision"],
+            "check": check,
+            "environment": environment,
+            "outcome": outcome,
+            "profile": provider["profile"],
+            "sourceRevision": provider["sourceRevision"],
             "interfaceVersions": dict(provider["interfaceVersions"]),
         }
         if check in required:
@@ -135,12 +145,16 @@ def validate_release_inputs(inputs, revision, run_identity):
         if entry.get("unit") != unit or entry.get("profile") != profile:
             raise ValueError(f"{contract} provider unit or profile is incorrect")
         provider = {
-            "version": "1.0", "unit": unit, "profile": profile, "sourceRevision": revision,
+            "version": "1.0",
+            "unit": unit,
+            "profile": profile,
+            "sourceRevision": revision,
             "interfaceVersions": _versions(entry.get("interfaceVersions"), interfaces, contract),
             "buildEntry": _label(entry.get("buildEntry"), f"{contract} build entry"),
             "toolchain": _label(entry.get("toolchain"), f"{contract} toolchain"),
-            "verificationEntries": _entries(entry.get("verificationEntries"), checks,
-                                            f"{contract} verification entries"),
+            "verificationEntries": _entries(
+                entry.get("verificationEntries"), checks, f"{contract} verification entries"
+            ),
             "outputs": _entries(entry.get("outputs"), outputs, f"{contract} outputs"),
         }
         provider["evidence"] = _evidence(entry.get("evidence"), contract, provider, checks, identity)
@@ -163,11 +177,14 @@ def _github_get(path):
     token = os.environ.get("GH_TOKEN")
     if not token:
         raise ValueError("production qualification requires the read-only GitHub Actions token")
-    request = Request(_API_ORIGIN + path, headers={
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "amr-release-verification",
-        "X-GitHub-Api-Version": "2022-11-28",
-    })
+    request = Request(
+        _API_ORIGIN + path,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "amr-release-verification",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
     # Unredirected headers are scoped to the API request, including storage redirects.
     request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:

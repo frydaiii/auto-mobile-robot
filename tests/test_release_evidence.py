@@ -1,4 +1,3 @@
-
 import copy
 from hashlib import sha256
 from io import BytesIO
@@ -8,25 +7,39 @@ from urllib.request import Request
 from zipfile import ZipFile
 
 from scripts.release_evidence import (
-    FIRMWARE_FILES, REPOSITORY, WORKFLOW, _GitHubRedirect,
-    fetch_qualification, validate_release_inputs,
+    FIRMWARE_FILES,
+    REPOSITORY,
+    WORKFLOW,
+    _GitHubRedirect,
+    fetch_qualification,
+    validate_release_inputs,
 )
 
 REVISION = "a" * 40
 RUN = {"id": "42", "attempt": "2"}
 SUPERVISED = ("local-wifi", "sensor-timing", "motor-drive", "hardware-stopping")
 CONTRACTS = {
-    "C4": ("U1", "simulation", ("C1", "C4"),
-           ("shared-interface-conformance", "manual-simulation-regression",
-            "simulated-bumper-regression"),
-           ("simulation-adapter", "deterministic-test-adapter")),
-    "C5": ("U2", "simulation", ("C1", "C2", "C5", "C7"),
-           ("integrated-mapping", "application-python-coverage"),
-           ("laptop-service", "simulation-entry-point", "operator-instructions")),
-    "C6": ("U3", "physical", ("C1", "C2", "C3", "C6"),
-           ("physical-profile-fixture", "physical-link-fixture"),
-           ("physical-adapter", "physical-entry-point", "firmware",
-            "commissioning-instructions")),
+    "C4": (
+        "U1",
+        "simulation",
+        ("C1", "C4"),
+        ("shared-interface-conformance", "manual-simulation-regression", "simulated-bumper-regression"),
+        ("simulation-adapter", "deterministic-test-adapter"),
+    ),
+    "C5": (
+        "U2",
+        "simulation",
+        ("C1", "C2", "C5", "C7"),
+        ("integrated-mapping", "application-python-coverage"),
+        ("laptop-service", "simulation-entry-point", "operator-instructions"),
+    ),
+    "C6": (
+        "U3",
+        "physical",
+        ("C1", "C2", "C3", "C6"),
+        ("physical-profile-fixture", "physical-link-fixture"),
+        ("physical-adapter", "physical-entry-point", "firmware", "commissioning-instructions"),
+    ),
 }
 
 
@@ -44,19 +57,21 @@ def provider_records():
             "buildEntry": "fixture build",
             "verificationEntries": list(checks),
             "outputs": list(outputs),
-            "evidence": [{
-                "check": check,
-                "profile": profile,
-                "environment": "software-fixture",
-                "sourceRevision": REVISION,
-                "interfaceVersions": versions.copy(),
-                "runIdentity": RUN.copy(),
-                "outcome": "passed",
-            } for check in checks],
+            "evidence": [
+                {
+                    "check": check,
+                    "profile": profile,
+                    "environment": "software-fixture",
+                    "sourceRevision": REVISION,
+                    "interfaceVersions": versions.copy(),
+                    "runIdentity": RUN.copy(),
+                    "outcome": "passed",
+                }
+                for check in checks
+            ],
         }
     records["C6"]["evidence"].extend(
-        dict(records["C6"]["evidence"][0], check=check,
-             environment="physical-robot", outcome="pending-physical-check")
+        dict(records["C6"]["evidence"][0], check=check, environment="physical-robot", outcome="pending-physical-check")
         for check in SUPERVISED
     )
     return records
@@ -121,9 +136,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
         for check in SUPERVISED:
             with self.subTest(check=check):
                 records = provider_records()
-                records["C6"]["evidence"] = [
-                    entry for entry in records["C6"]["evidence"] if entry["check"] != check
-                ]
+                records["C6"]["evidence"] = [entry for entry in records["C6"]["evidence"] if entry["check"] != check]
                 with self.assertRaisesRegex(ValueError, f"missing supervised physical check: {check}"):
                     validate_release_inputs(records, REVISION, RUN)
 
@@ -142,20 +155,26 @@ class GitHubQualificationTest(unittest.TestCase):
         self.jobs_path = self.attempt_endpoint + "/jobs?per_page=100"
         self.artifacts_path = self.run_endpoint + "/artifacts?per_page=100"
         self.binding = {
-            "id": 42, "head_sha": REVISION, "head_branch": "main",
-            "repository_id": 10, "head_repository_id": 10,
+            "id": 42,
+            "head_sha": REVISION,
+            "head_branch": "main",
+            "repository_id": 10,
+            "head_repository_id": 10,
         }
         self.responses = {
             self.endpoint: {"full_name": REPOSITORY, "id": 10, "default_branch": "main"},
             self.attempt_endpoint: {
-                "id": 42, "run_attempt": 2, "head_sha": REVISION, "head_branch": "main",
-                "event": "workflow_dispatch", "path": WORKFLOW + "@main",
+                "id": 42,
+                "run_attempt": 2,
+                "head_sha": REVISION,
+                "head_branch": "main",
+                "event": "workflow_dispatch",
+                "path": WORKFLOW + "@main",
                 "head_repository": {"id": 10},
             },
-            self.jobs_path: {"jobs": [
-                {"name": name, "conclusion": "success"}
-                for name in ("quick", "authorize", "c4", "c5", "c6")
-            ]},
+            self.jobs_path: {
+                "jobs": [{"name": name, "conclusion": "success"} for name in ("quick", "authorize", "c4", "c5", "c6")]
+            },
             self.artifacts_path: {"artifacts": []},
         }
         self.firmware = {name: f"{name} fixture".encode() for name in FIRMWARE_FILES}
@@ -175,10 +194,15 @@ class GitHubQualificationTest(unittest.TestCase):
             for file_name, content in members.items():
                 archive.writestr(file_name, content)
         body = data.getvalue()
-        artifacts.append({
-            "id": artifact_id, "name": f"{name}-2", "expired": False,
-            "workflow_run": dict(self.binding), "digest": f"sha256:{sha256(body).hexdigest()}",
-        })
+        artifacts.append(
+            {
+                "id": artifact_id,
+                "name": f"{name}-2",
+                "expired": False,
+                "workflow_run": dict(self.binding),
+                "digest": f"sha256:{sha256(body).hexdigest()}",
+            }
+        )
         self.responses[f"{self.endpoint}/actions/artifacts/{artifact_id}/zip"] = body
 
     def get(self, path):
@@ -200,8 +224,11 @@ class GitHubQualificationTest(unittest.TestCase):
 
     def test_rejects_other_event_revision_repository_attempt_and_workflow(self):
         for key, value in {
-            "event": "pull_request", "head_sha": "b" * 40, "run_attempt": 1,
-            "head_repository": {"id": 11}, "path": ".github/workflows/other.yml",
+            "event": "pull_request",
+            "head_sha": "b" * 40,
+            "run_attempt": 1,
+            "head_repository": {"id": 11},
+            "path": ".github/workflows/other.yml",
         }.items():
             with self.subTest(key=key):
                 run = self.responses[self.attempt_endpoint]
@@ -230,7 +257,12 @@ class GitHubQualificationTest(unittest.TestCase):
         request = Request("https://api.github.com/artifacts/1/zip")
         request.add_unredirected_header("Authorization", "Bearer fake")
         redirected = _GitHubRedirect().redirect_request(
-            request, None, 302, "", {}, "https://artifact-storage.example/download",
+            request,
+            None,
+            302,
+            "",
+            {},
+            "https://artifact-storage.example/download",
         )
         self.assertFalse(redirected.has_header("Authorization"))
         with self.assertRaisesRegex(ValueError, "HTTPS"):
@@ -295,16 +327,20 @@ class GitHubQualificationTest(unittest.TestCase):
         class _Resp:
             def __init__(self, payload):
                 self._p = payload
+
             def __enter__(self):
                 return self
+
             def __exit__(self, *_):
                 pass
+
             def read(self, limit):
                 return self._p[:limit]
 
         class _Opener:
             def __init__(self, payload=None, err=None):
                 self._p, self._e = payload, err
+
             def open(self, req, timeout=25):
                 if self._e:
                     raise self._e
@@ -320,4 +356,3 @@ class GitHubQualificationTest(unittest.TestCase):
             with patch("scripts.release_evidence.build_opener", return_value=_Opener(payload=oversize)):
                 with self.assertRaisesRegex(ValueError, "size limit"):
                     re_mod._github_get("/test")
-

@@ -23,8 +23,15 @@ constexpr std::size_t header_size = 24;
 constexpr std::uint8_t version = 1;
 
 enum class Kind : std::uint8_t {
-    hello_init = 1, hello_challenge, hello_confirm, observation, health,
-    drive_permission, drive, stop, ack
+    hello_init = 1,
+    hello_challenge,
+    hello_confirm,
+    observation,
+    health,
+    drive_permission,
+    drive,
+    stop,
+    ack
 };
 
 struct Packet {
@@ -36,34 +43,35 @@ struct Frame {
     Kind kind{};
     Id epoch{};
     std::uint32_t sequence{};
-    const std::uint8_t* payload{};
+    const std::uint8_t *payload{};
     std::size_t size{};
 };
 
-inline std::uint64_t read_be(const std::uint8_t* src, std::size_t size) {
+inline std::uint64_t read_be(const std::uint8_t *src, std::size_t size) {
     std::uint64_t value = 0;
-    for (std::size_t i = 0; i < size; ++i) value = (value << 8) | src[i];
+    for (std::size_t i = 0; i < size; ++i)
+        value = (value << 8) | src[i];
     return value;
 }
 
-inline void write_be(std::uint8_t* out, std::size_t size, std::uint64_t value) {
+inline void write_be(std::uint8_t *out, std::size_t size, std::uint64_t value) {
     while (size) {
         out[--size] = static_cast<std::uint8_t>(value);
         value >>= 8;
     }
 }
 
-inline Id read_id(const std::uint8_t* bytes) {
+inline Id read_id(const std::uint8_t *bytes) {
     Id id{};
     std::copy_n(bytes, id.size(), id.begin());
     return id;
 }
 
-inline bool sign(Key& out, const Key& key, const std::uint8_t* data, std::size_t size) {
+inline bool sign(Key &out, const Key &key, const std::uint8_t *data, std::size_t size) {
 #ifdef ESP_PLATFORM
     // HMAC-SHA256 using ESP32-S3 hardware SHA-256 block mode with zero heap allocation.
-    auto sha256_padded = [](Key& digest, const std::array<std::uint8_t, 64>& prefix,
-                            const std::uint8_t* msg, std::size_t msg_size) {
+    auto sha256_padded = [](Key &digest, const std::array<std::uint8_t, 64> &prefix, const std::uint8_t *msg,
+                            std::size_t msg_size) {
         alignas(4) std::array<std::uint8_t, 64> block{};
         alignas(4) std::array<std::uint8_t, 32> state{};
         esp_sha_acquire_hardware();
@@ -78,7 +86,8 @@ inline bool sign(Key& out, const Key& key, const std::uint8_t* data, std::size_t
         }
         const std::size_t rem = msg_size - offset;
         block.fill(0);
-        if (rem) std::memcpy(block.data(), msg + offset, rem);
+        if (rem)
+            std::memcpy(block.data(), msg + offset, rem);
         block[rem] = 0x80;
         if (rem >= 56) {
             esp_sha_block(SHA2_256, block.data(), false);
@@ -95,10 +104,12 @@ inline bool sign(Key& out, const Key& key, const std::uint8_t* data, std::size_t
     };
     std::array<std::uint8_t, 64> pad{};
     std::copy(key.begin(), key.end(), pad.begin());
-    for (auto& byte : pad) byte ^= 0x36;
+    for (auto &byte : pad)
+        byte ^= 0x36;
     Key inner{};
     sha256_padded(inner, pad, data, size);
-    for (auto& byte : pad) byte ^= 0x36 ^ 0x5c;
+    for (auto &byte : pad)
+        byte ^= 0x36 ^ 0x5c;
     sha256_padded(out, pad, inner.data(), inner.size());
     mbedtls_platform_zeroize(inner.data(), inner.size());
     mbedtls_platform_zeroize(pad.data(), pad.size());
@@ -108,58 +119,64 @@ inline bool sign(Key& out, const Key& key, const std::uint8_t* data, std::size_t
 #endif
 }
 
-inline bool inspect(Frame& out, const std::uint8_t* data, std::size_t size) {
+inline bool inspect(Frame &out, const std::uint8_t *data, std::size_t size) {
     if (size < header_size + Key{}.size() || size > max_packet || data[0] != (version << 4))
         return false;
     const auto kind = static_cast<Kind>(data[1]);
-    if (kind < Kind::hello_init || kind > Kind::ack ||
-        (kind != Kind::observation && size > control_packet)) return false;
+    if (kind < Kind::hello_init || kind > Kind::ack || (kind != Kind::observation && size > control_packet))
+        return false;
     const auto payload_size = static_cast<std::size_t>(read_be(data + 2, 2));
-    if (size != header_size + payload_size + Key{}.size()) return false;
-    out = {kind, read_id(data + 4), static_cast<std::uint32_t>(read_be(data + 20, 4)),
-           data + header_size, payload_size};
+    if (size != header_size + payload_size + Key{}.size())
+        return false;
+    out = {kind, read_id(data + 4), static_cast<std::uint32_t>(read_be(data + 20, 4)), data + header_size,
+           payload_size};
     return true;
 }
 
-inline bool decode(Frame& out, const std::uint8_t* data, std::size_t size, const Key& key) {
+inline bool decode(Frame &out, const std::uint8_t *data, std::size_t size, const Key &key) {
     Frame candidate{};
     Key tag{};
-    if (!inspect(candidate, data, size) || !sign(tag, key, data, size - tag.size())) return false;
-    const auto* received = data + size - tag.size();
+    if (!inspect(candidate, data, size) || !sign(tag, key, data, size - tag.size()))
+        return false;
+    const auto *received = data + size - tag.size();
     unsigned mismatch = 0;
-    for (std::size_t i = 0; i < tag.size(); ++i) mismatch |= tag[i] ^ received[i];
-    if (mismatch) return false;
+    for (std::size_t i = 0; i < tag.size(); ++i)
+        mismatch |= tag[i] ^ received[i];
+    if (mismatch)
+        return false;
     out = candidate;
     return true;
 }
 
-inline bool encode(Packet& out, Kind kind, const Id& epoch, std::uint32_t sequence,
-                   const std::uint8_t* payload, std::size_t size, const Key& key) {
+inline bool encode(Packet &out, Kind kind, const Id &epoch, std::uint32_t sequence,
+                   const std::uint8_t *payload, std::size_t size, const Key &key) {
     const auto limit = kind == Kind::observation ? max_packet : control_packet;
     Key tag{};
     if (kind < Kind::hello_init || kind > Kind::ack || size > limit - header_size - tag.size())
         return false;
-    auto* data = out.bytes.data();
+    auto *data = out.bytes.data();
     data[0] = version << 4;
     data[1] = static_cast<std::uint8_t>(kind);
     write_be(data + 2, 2, size);
     std::copy(epoch.begin(), epoch.end(), data + 4);
     write_be(data + 20, 4, sequence);
-    if (size) std::copy_n(payload, size, data + header_size);
-    if (!sign(tag, key, data, header_size + size)) return false;
+    if (size)
+        std::copy_n(payload, size, data + header_size);
+    if (!sign(tag, key, data, header_size + size))
+        return false;
     std::copy(tag.begin(), tag.end(), data + header_size + size);
     out.size = header_size + size + tag.size();
     return true;
 }
 
-inline bool derive_key(Key& out, const Key& psk, const Id& connection, const Id& controller,
-                       const Id& laptop_nonce, const Id& controller_nonce) {
-    constexpr std::array<std::uint8_t, 10> context{'c','3','-','s','e','s','s','-','v','1'};
+inline bool derive_key(Key &out, const Key &psk, const Id &connection, const Id &controller,
+                       const Id &laptop_nonce, const Id &controller_nonce) {
+    constexpr std::array<std::uint8_t, 10> context{'c', '3', '-', 's', 'e', 's', 's', '-', 'v', '1'};
     std::array<std::uint8_t, context.size() + 4 * Id{}.size()> input{};
     auto write = std::copy(context.begin(), context.end(), input.begin());
-    for (const auto* id : {&connection, &controller, &laptop_nonce, &controller_nonce})
+    for (const auto *id : {&connection, &controller, &laptop_nonce, &controller_nonce})
         write = std::copy(id->begin(), id->end(), write);
     return sign(out, psk, input.data(), input.size());
 }
 
-}  // namespace amr
+} // namespace amr

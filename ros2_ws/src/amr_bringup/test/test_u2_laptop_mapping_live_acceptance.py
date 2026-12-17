@@ -1,4 +1,5 @@
 """Fail-closed C5 integrated live mapping, ROS SLAM Toolbox, and 2-hour 100 m^2 acceptance suite."""
+
 from math import ceil, cos, hypot, pi, radians, sin
 import os
 from pathlib import Path
@@ -12,10 +13,16 @@ FIXTURE_CONFIG = Path(__file__).resolve().parents[1] / 'config' / 'laptop_mappin
 SLAM_CONFIG = Path(__file__).resolve().parents[1] / 'config' / 'slam.yaml'
 
 
-def _build_world_grid(map_id: str, *, width: int, height: int, resolution: float,
-                      origin: tuple[float, float] = (0.0, 0.0),
-                      walls: list[tuple[int, int]] | None = None,
-                      unknown_cells: set[tuple[int, int]] | None = None):
+def _build_world_grid(
+    map_id: str,
+    *,
+    width: int,
+    height: int,
+    resolution: float,
+    origin: tuple[float, float] = (0.0, 0.0),
+    walls: list[tuple[int, int]] | None = None,
+    unknown_cells: set[tuple[int, int]] | None = None,
+):
     from amr_bringup.laptop_mapping_models import OccupancyGrid
 
     cells = [0] * (width * height)
@@ -25,17 +32,24 @@ def _build_world_grid(map_id: str, *, width: int, height: int, resolution: float
     for y in range(height):
         cells[y * width + 0] = 100
         cells[y * width + (width - 1)] = 100
-    for wx, wy in (walls or ()):
+    for wx, wy in walls or ():
         if 0 <= wx < width and 0 <= wy < height:
             cells[wy * width + wx] = 100
-    for ux, uy in (unknown_cells or ()):
+    for ux, uy in unknown_cells or ():
         if 0 <= ux < width and 0 <= uy < height:
             cells[uy * width + ux] = -1
     return OccupancyGrid(map_id, 'map', width, height, resolution, origin, tuple(cells))
 
 
-def _raycast_lidar(world_grid, x: float, y: float, yaw: float, *, num_beams: int = 36,
-                   extra_obstacles: set[tuple[int, int]] | None = None):
+def _raycast_lidar(
+    world_grid,
+    x: float,
+    y: float,
+    yaw: float,
+    *,
+    num_beams: int = 36,
+    extra_obstacles: set[tuple[int, int]] | None = None,
+):
     from amr_bringup.simulation_adapter import Lidar
 
     angle_start = -pi
@@ -65,9 +79,15 @@ def _raycast_lidar(world_grid, x: float, y: float, yaw: float, *, num_beams: int
 class KinematicWorldRig:
     """Simulated robot physics + C1 observation stream decoupled from estimator."""
 
-    def __init__(self, world_grid, *, start_pose: tuple[float, float, float],
-                 wheel_radius: float = 0.0325, wheel_separation: float = 0.220,
-                 start_ns: int = 1_000_000_000):
+    def __init__(
+        self,
+        world_grid,
+        *,
+        start_pose: tuple[float, float, float],
+        wheel_radius: float = 0.0325,
+        wheel_separation: float = 0.220,
+        start_ns: int = 1_000_000_000,
+    ):
         from amr_bringup.simulation_adapter import RobotObservations
 
         self.world = world_grid
@@ -117,19 +137,34 @@ class KinematicWorldRig:
         self._seq += 1
         s = self._seq
         w_sample = Observation(
-            self.adapter.epoch, 'wheel_feedback', s, self.now_ns, 'base_link',
+            self.adapter.epoch,
+            'wheel_feedback',
+            s,
+            self.now_ns,
+            'base_link',
             WheelFeedback(self.left_pos, self.right_pos, self.left_vel, self.right_vel),
             self.now_ns,
         )
         i_sample = Observation(
-            self.adapter.epoch, 'imu', s, self.now_ns, 'imu_link',
+            self.adapter.epoch,
+            'imu',
+            s,
+            self.now_ns,
+            'imu_link',
             Imu((0.0, 0.0, self.yaw_rate), (0.0, 0.0, 9.81)),
             self.now_ns,
         )
-        scan = _raycast_lidar(self.world, self.x, self.y, self.yaw,
-                              num_beams=num_beams, extra_obstacles=self.extra_obstacles)
+        scan = _raycast_lidar(
+            self.world, self.x, self.y, self.yaw, num_beams=num_beams, extra_obstacles=self.extra_obstacles
+        )
         l_sample = Observation(
-            self.adapter.epoch, 'lidar', s, self.now_ns, 'lidar_link', scan, self.now_ns,
+            self.adapter.epoch,
+            'lidar',
+            s,
+            self.now_ns,
+            'lidar_link',
+            scan,
+            self.now_ns,
         )
         assert self.adapter.accept(w_sample)
         assert self.adapter.accept(i_sample)
@@ -137,8 +172,9 @@ class KinematicWorldRig:
         return w_sample, i_sample, l_sample
 
 
-def _build_autonomous_service(tmp_path, rig: KinematicWorldRig, *, map_root: Path | None = None,
-                              with_provider: bool = True, slam_bridge=None):
+def _build_autonomous_service(
+    tmp_path, rig: KinematicWorldRig, *, map_root: Path | None = None, with_provider: bool = True, slam_bridge=None
+):
     from amr_bringup.laptop_mapping_backend import SlamToolboxBackendAdapter
     from amr_bringup.laptop_mapping_node import DeterministicReturnProvider, LaptopMappingService
     from amr_bringup.simulation_mode_gate import SimulationModeGate
@@ -155,7 +191,9 @@ def _build_autonomous_service(tmp_path, rig: KinematicWorldRig, *, map_root: Pat
 
     provider = DeterministicReturnProvider(supported=True, stationary=True) if with_provider else None
     backend = SlamToolboxBackendAdapter(
-        width=rig.world.width, height=rig.world.height, resolution=rig.world.resolution,
+        width=rig.world.width,
+        height=rig.world.height,
+        resolution=rig.world.resolution,
     )
     svc = LaptopMappingService(
         profile_id='simulation',
@@ -189,8 +227,14 @@ def test_c5_live_ros_slam_toolbox_pipeline_and_gated_drive(tmp_path):
     from rclpy.node import Node
     from amr_bringup.laptop_mapping_node import RosSlamBridge
 
-    world = _build_world_grid('world', width=40, height=40, resolution=0.10,
-                              origin=(-2.0, -2.0), walls=[(14, 15), (14, 16), (26, 22), (26, 23)])
+    world = _build_world_grid(
+        'world',
+        width=40,
+        height=40,
+        resolution=0.10,
+        origin=(-2.0, -2.0),
+        walls=[(14, 15), (14, 16), (26, 22), (26, 23)],
+    )
     rig = KinematicWorldRig(world, start_pose=(0.0, 0.0, 0.0), start_ns=monotonic_ns())
 
     slam_params = tmp_path / 'slam_live.yaml'
@@ -212,7 +256,10 @@ def test_c5_live_ros_slam_toolbox_pipeline_and_gated_drive(tmp_path):
 
     slam_proc = subprocess.Popen(
         [
-            'ros2', 'launch', 'slam_toolbox', 'online_async_launch.py',
+            'ros2',
+            'launch',
+            'slam_toolbox',
+            'online_async_launch.py',
             'use_sim_time:=false',
             f'slam_params_file:={slam_params}',
         ],
@@ -227,9 +274,12 @@ def test_c5_live_ros_slam_toolbox_pipeline_and_gated_drive(tmp_path):
         bridge = RosSlamBridge(node)
         _, svc = _build_autonomous_service(tmp_path, rig, slam_bridge=bridge)
         with svc:
-            assert svc.handle_operator_payload(
-                {'requestId': 'slam-1', 'command': 'create-map', 'mapSelector': 'SlamLive'}
-            )['disposition'] == 'accepted'
+            assert (
+                svc.handle_operator_payload(
+                    {'requestId': 'slam-1', 'command': 'create-map', 'mapSelector': 'SlamLive'}
+                )['disposition']
+                == 'accepted'
+            )
             map_id = svc.status_snapshot()['mapId']
             svc.backend.select_new_map(map_id, origin=(-2.0, -2.0))
             svc.odometry.reset_origin(0.0, 0.0, 0.0)
@@ -282,9 +332,12 @@ def test_c5_live_three_restart_cycles_and_named_map_isolation(tmp_path):
     rig_iso = KinematicWorldRig(world, start_pose=(0.55, 0.55, 0.0))
     _, svc_iso = _build_autonomous_service(tmp_path / 'iso', rig_iso, map_root=map_root)
     with svc_iso:
-        assert svc_iso.handle_operator_payload(
-            {'requestId': 'iso-1', 'command': 'create-map', 'mapSelector': 'UnselectedMap'}
-        )['disposition'] == 'accepted'
+        assert (
+            svc_iso.handle_operator_payload(
+                {'requestId': 'iso-1', 'command': 'create-map', 'mapSelector': 'UnselectedMap'}
+            )['disposition']
+            == 'accepted'
+        )
         iso_id = svc_iso.status_snapshot()['mapId']
         assert svc_iso.handle_operator_payload({'requestId': 'iso-2', 'command': 'stop'})['disposition'] == 'accepted'
         svc_iso.step_once()
@@ -300,18 +353,24 @@ def test_c5_live_three_restart_cycles_and_named_map_isolation(tmp_path):
         provider, svc = _build_autonomous_service(tmp_path / f'c{cycle}', rig, map_root=map_root)
         with svc:
             if cycle == 0:
-                assert svc.handle_operator_payload(
-                    {'requestId': f'cr-{cycle}', 'command': 'create-map', 'mapSelector': 'BuildingLive'}
-                )['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload(
+                        {'requestId': f'cr-{cycle}', 'command': 'create-map', 'mapSelector': 'BuildingLive'}
+                    )['disposition']
+                    == 'accepted'
+                )
                 svc.odometry.reset_origin(*start_pose)
                 assert (
                     svc.handle_operator_payload({'requestId': f'st-{cycle}', 'command': 'start'})['disposition']
                     == 'accepted'
                 )
             else:
-                assert svc.handle_operator_payload(
-                    {'requestId': f'sel-{cycle}', 'command': 'select-map', 'mapSelector': 'BuildingLive'}
-                )['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload(
+                        {'requestId': f'sel-{cycle}', 'command': 'select-map', 'mapSelector': 'BuildingLive'}
+                    )['disposition']
+                    == 'accepted'
+                )
                 # Reloaded map starts with invalid pose; stationary scans recover pose without ground truth.
                 provider.set_state(supported=True, stationary=True, sampled_at_ns=rig.now_ns)
                 svc.poll_return_provider()
@@ -432,8 +491,9 @@ def test_c5_live_charging_return_open_tight_ambiguous_and_ordinary_stop(tmp_path
             map_id = svc.status_snapshot()['mapId']
             # Populate committed map with an unexplored alcove so exploration resumes after recovery.
             unk = {(x, y) for y in range(15, 19) for x in range(17, 23)}
-            committed = _build_world_grid(map_id, width=24, height=20, resolution=0.10,
-                                          walls=_distinctive_walls(), unknown_cells=unk)
+            committed = _build_world_grid(
+                map_id, width=24, height=20, resolution=0.10, walls=_distinctive_walls(), unknown_cells=unk
+            )
             svc.backend.ingest_ros_map(map_id=map_id, grid=committed, pose=None, observed_at_ns=rig.now_ns)
             svc.handle_operator_payload({'requestId': 'd2', 'command': 'start'})
             provider.set_state(supported=True, stationary=True, sampled_at_ns=rig.now_ns)
@@ -551,9 +611,12 @@ def test_c5_live_checkpoint_durability_and_physical_adapter_parity(tmp_path):
     phys_rt = tmp_path / 'phys_rt'
     phys_rt.mkdir(mode=0o700)
     with compose(adapter, phys_rt, tmp_path / 'phys_maps', clock=lambda: now[0]) as phys_svc:
-        assert phys_svc.handle_operator_payload(
-            {'requestId': 'u3-1', 'command': 'create-map', 'mapSelector': 'PhysMap'}
-        )['disposition'] == 'accepted'
+        assert (
+            phys_svc.handle_operator_payload({'requestId': 'u3-1', 'command': 'create-map', 'mapSelector': 'PhysMap'})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         assert phys_svc.handle_operator_payload({'requestId': 'u3-2', 'command': 'start'})['disposition'] == 'accepted'
         now[0] += 50_000_000
         peer.streams(now[0])
@@ -590,9 +653,12 @@ def _run_100m2_mapping_workload(tmp_path, *, duration_sec: float, simulated_step
     wall_start = monotonic()
 
     with svc:
-        assert svc.handle_operator_payload(
-            {'requestId': 'e-create', 'command': 'create-map', 'mapSelector': 'Home100m2'}
-        )['disposition'] == 'accepted'
+        assert (
+            svc.handle_operator_payload({'requestId': 'e-create', 'command': 'create-map', 'mapSelector': 'Home100m2'})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         map_id = svc.status_snapshot()['mapId']
         svc.odometry.reset_origin(1.0, 1.0, 0.0)
         assert svc.handle_operator_payload({'requestId': 'e-start', 'command': 'start'})['disposition'] == 'accepted'

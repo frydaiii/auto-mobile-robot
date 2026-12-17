@@ -1,4 +1,5 @@
 """TDD tests for U2 LiveMapTelemetryProjector and RLE occupancy encoding."""
+
 import base64
 import struct
 import time
@@ -244,4 +245,3 @@ def test_empty_map_wire_and_personalize_helpers():
     assert viewer['ownershipState'] == 'controlled_elsewhere'
     http = personalize_status_snapshot(base, holder_session_id='t1', for_session_id='t1', is_http_snapshot=True)
     assert http['ownershipState'] == 'controlled_elsewhere'
-

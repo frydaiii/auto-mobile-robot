@@ -1,4 +1,5 @@
 """Mapping backend adapter (SLAM Toolbox target) with persistent clearing and wall alignment."""
+
 from math import atan2, cos, floor, hypot, sin
 from uuid import uuid4
 

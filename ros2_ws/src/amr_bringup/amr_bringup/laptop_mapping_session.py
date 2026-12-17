@@ -1,4 +1,5 @@
 """Single-owner session coordinator for U2 laptop mapping, charging return, and gate handoff."""
+
 from dataclasses import dataclass, replace
 from time import monotonic_ns
 from typing import Callable
@@ -204,9 +205,7 @@ class SessionCoordinator:
             return False
         if sampled_at_ns > now or (now - sampled_at_ns) >= self._support_max_age_ns:
             self._support_revision += 1
-            self._support = SupportObservation(
-                self._support_revision, sequence, sampled_at_ns, now, False, False
-            )
+            self._support = SupportObservation(self._support_revision, sequence, sampled_at_ns, now, False, False)
             self._handle_support_loss('support observation stale')
             return False
 
@@ -218,9 +217,7 @@ class SessionCoordinator:
         elif not prev_supported:
             self._support_revision += 1
 
-        self._support = SupportObservation(
-            self._support_revision, sequence, sampled_at_ns, now, supported, stationary
-        )
+        self._support = SupportObservation(self._support_revision, sequence, sampled_at_ns, now, supported, stationary)
         if not supported:
             self._handle_support_loss('robot support lost')
         return True
@@ -510,9 +507,7 @@ class SessionCoordinator:
         if self._pending_save is not None:
             return CommandAcknowledgement(request.requestId, 'rejected', 'pending save unresolved')
         is_explicit_resume = request.command == 'resume'
-        if not is_explicit_resume and (
-            self._session.phase == 'faulted' or self._session.resumeRequired
-        ):
+        if not is_explicit_resume and (self._session.phase == 'faulted' or self._session.resumeRequired):
             return CommandAcknowledgement(request.requestId, 'rejected', 'explicit resume required')
         if not self._gate.observations.required_fresh(self._clock()):
             return CommandAcknowledgement(request.requestId, 'rejected', 'required inputs not fresh')

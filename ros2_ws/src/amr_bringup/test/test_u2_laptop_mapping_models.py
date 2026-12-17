@@ -1,4 +1,5 @@
 """TDD unit tests for U2 laptop mapping domain models (Step 2)."""
+
 from dataclasses import FrozenInstanceError
 
 import pytest

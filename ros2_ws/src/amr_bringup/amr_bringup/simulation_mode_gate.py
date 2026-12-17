@@ -1,4 +1,5 @@
 """Single-threaded policy for the opt-in simulation drive path."""
+
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from time import monotonic_ns
@@ -122,8 +123,10 @@ class SimulationModeGate:
             return False
         wheel_h = self.observations.health(now)['wheel_feedback']
         if wheel_h.status == 'fresh' and wheel_h.sample is not None:
-            if max(abs(wheel_h.sample.payload.left_velocity),
-                   abs(wheel_h.sample.payload.right_velocity)) > STATIONARY_RAD_S:
+            if (
+                max(abs(wheel_h.sample.payload.left_velocity), abs(wheel_h.sample.payload.right_velocity))
+                > STATIONARY_RAD_S
+            ):
                 return False
         self.stop()
         self._authorization = None
@@ -138,8 +141,7 @@ class SimulationModeGate:
 
     def snapshot(self):
         self.advance()
-        return GateState(self.epoch, self.generation, self.mode, self._state,
-                         self._fault, self._pending)
+        return GateState(self.epoch, self.generation, self.mode, self._state, self._fault, self._pending)
 
     def request_mode(self, mode):
         self.advance()
@@ -162,9 +164,10 @@ class SimulationModeGate:
         if health.status != 'fresh' or sample != health.sample:
             return False
         _, started_at = self._switch
-        if (sample.capture_ns <= started_at
-                or max(abs(sample.payload.left_velocity),
-                       abs(sample.payload.right_velocity)) > STATIONARY_RAD_S):
+        if (
+            sample.capture_ns <= started_at
+            or max(abs(sample.payload.left_velocity), abs(sample.payload.right_velocity)) > STATIONARY_RAD_S
+        ):
             return False
         self.mode, _ = self._switch
         self._switch = None
@@ -187,18 +190,28 @@ class SimulationModeGate:
         return True
 
     def _valid_drive(self, command, channel, now):
-        return (command.gate_epoch == self.epoch and type(command.mode_generation) is int
-                and command.mode_generation == self.generation
-                and command.source_mode == self.mode == channel
-                and type(command.sequence) is int and command.sequence > self._sequence
-                and type(command.valid_until_ns) is int and command.valid_until_ns > now
-                and finite(command.linear) and finite(command.angular))
+        return (
+            command.gate_epoch == self.epoch
+            and type(command.mode_generation) is int
+            and command.mode_generation == self.generation
+            and command.source_mode == self.mode == channel
+            and type(command.sequence) is int
+            and command.sequence > self._sequence
+            and type(command.valid_until_ns) is int
+            and command.valid_until_ns > now
+            and finite(command.linear)
+            and finite(command.angular)
+        )
 
     def _authorized_drive(self, command, now):
         auth = self._authorization
-        return (self._fault is None and auth is not None and auth.valid_until_ns > now
-                and auth.session_id == command.session_id
-                and auth.authorization_id == command.authorization_id)
+        return (
+            self._fault is None
+            and auth is not None
+            and auth.valid_until_ns > now
+            and auth.session_id == command.session_id
+            and auth.authorization_id == command.authorization_id
+        )
 
     def stop(self):
         self._drive = ZERO
@@ -216,27 +229,37 @@ class SimulationModeGate:
     def authorize(self, authorization):
         now = self._clock()
         self.advance(now)
-        if (self.mode != 'autonomous' or self._switch is not None or self._fault is not None
-                or self._state not in ('stopped', 'forwarding')
-                or not self._valid_authority(authorization, now)):
+        if (
+            self.mode != 'autonomous'
+            or self._switch is not None
+            or self._fault is not None
+            or self._state not in ('stopped', 'forwarding')
+            or not self._valid_authority(authorization, now)
+        ):
             return False
         current = self._authorization
-        if (current is not None and (current.session_id, current.authorization_id) !=
-                (authorization.session_id, authorization.authorization_id)):
+        if current is not None and (current.session_id, current.authorization_id) != (
+            authorization.session_id,
+            authorization.authorization_id,
+        ):
             return False
         self._authorization = authorization
         return True
 
     def _valid_authority(self, authorization, now):
-        return (isinstance(authorization.session_id, str) and bool(authorization.session_id)
-                and isinstance(authorization.authorization_id, str)
-                and bool(authorization.authorization_id) and authorization.gate_epoch == self.epoch
-                and type(authorization.mode_generation) is int
-                and authorization.mode_generation == self.generation
-                and authorization.localization_valid is True
-                and type(authorization.valid_until_ns) is int
-                and authorization.valid_until_ns > now
-                and self.observations.required_fresh(now))
+        return (
+            isinstance(authorization.session_id, str)
+            and bool(authorization.session_id)
+            and isinstance(authorization.authorization_id, str)
+            and bool(authorization.authorization_id)
+            and authorization.gate_epoch == self.epoch
+            and type(authorization.mode_generation) is int
+            and authorization.mode_generation == self.generation
+            and authorization.localization_valid is True
+            and type(authorization.valid_until_ns) is int
+            and authorization.valid_until_ns > now
+            and self.observations.required_fresh(now)
+        )
 
     def output(self):
         self.advance()
@@ -248,8 +271,7 @@ class SimulationModeGate:
             return None
         if self.mode == 'manual':
             return self._drive_deadline_ns
-        return min(self._drive_deadline_ns, self._authorization.valid_until_ns,
-                   self.observations.deadline(now))
+        return min(self._drive_deadline_ns, self._authorization.valid_until_ns, self.observations.deadline(now))
 
     def advance(self, now=None):
         now = self._clock() if now is None else now
@@ -274,9 +296,11 @@ class SimulationModeGate:
             self._ever_ready = self._ever_ready or self.observations.required_fresh(now)
             if not self._ever_ready:
                 return
-        invalid = ', '.join(name + ' ' + health.status
-                            for name, health in self.observations.health(now).items()
-                            if health.status != 'fresh')
+        invalid = ', '.join(
+            name + ' ' + health.status
+            for name, health in self.observations.health(now).items()
+            if health.status != 'fresh'
+        )
         if invalid and invalid != self._input_problem:
             self._inhibit(f'required input unavailable: {invalid}', now)
         self._input_problem = invalid
@@ -322,9 +346,15 @@ class SimulationModeGate:
         if not request.request_id or not request.session_id or not request.authorization_id:
             return 'unauthorized'
         if self._fault is None or (request.fault_id, request.fault_revision) != (
-                self._fault.fault_id, self._fault.revision):
+            self._fault.fault_id,
+            self._fault.revision,
+        ):
             return 'stale'
-        if (self.mode != 'autonomous' or self._switch is not None or self._pending is not None
-                or not self._valid_authority(request, now)):
+        if (
+            self.mode != 'autonomous'
+            or self._switch is not None
+            or self._pending is not None
+            or not self._valid_authority(request, now)
+        ):
             return 'ineligible'
         return 'accepted'

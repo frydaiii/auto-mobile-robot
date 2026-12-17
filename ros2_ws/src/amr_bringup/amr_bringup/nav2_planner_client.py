@@ -1,4 +1,5 @@
 """ROS 2 Nav2 ComputePathToPose action client for nav2_navfn_planner::NavfnPlanner."""
+
 from dataclasses import dataclass
 from math import cos, sin
 from time import monotonic
@@ -15,8 +16,7 @@ class GlobalPathPlanner(Protocol):
         start: PoseEstimate,
         goal_xy: tuple[float, float],
         frame_id: str,
-    ) -> list[tuple[float, float]] | None:
-        ...
+    ) -> list[tuple[float, float]] | None: ...
 
 
 @dataclass(frozen=True)
@@ -56,9 +56,7 @@ class Nav2PlannerClient:
         self._spin_once = spin_once
         self._ComputePathToPose = ComputePathToPose
         self._client = (
-            action_client
-            if action_client is not None
-            else ActionClient(node, ComputePathToPose, action_name)
+            action_client if action_client is not None else ActionClient(node, ComputePathToPose, action_name)
         )
         self._last_status = PlannerResultStatus(ok=False, error_code=0, error_msg='uninitialized')
         self._inflight_send = None
@@ -161,8 +159,7 @@ class Nav2PlannerClient:
             return None
 
         waypoints = [
-            (float(pose_stamped.pose.position.x), float(pose_stamped.pose.position.y))
-            for pose_stamped in poses
+            (float(pose_stamped.pose.position.x), float(pose_stamped.pose.position.y)) for pose_stamped in poses
         ]
         self._last_status = PlannerResultStatus(
             ok=True,

@@ -14,19 +14,19 @@ struct LinkSettings {
     std::array<char, 16> laptop_ip{};
 };
 
-bool load_settings(LinkSettings& settings);
+bool load_settings(LinkSettings &settings);
 
 class LocalLink {
-public:
-    bool start(const LinkSettings& settings);
+  public:
+    bool start(const LinkSettings &settings);
     bool ready();
-    bool receive(Packet& packet);
-    bool send(const Packet& packet);
+    bool receive(Packet &packet);
+    bool send(const Packet &packet);
 
-private:
+  private:
     sockaddr_in peer_{};
     int socket_{-1};
     std::uint32_t bound_address_{};
 };
 
-}  // namespace amr
+} // namespace amr

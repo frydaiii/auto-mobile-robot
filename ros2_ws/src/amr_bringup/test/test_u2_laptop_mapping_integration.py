@@ -1,4 +1,5 @@
 """Integrated U2 acceptance tests covering US1.1–US4.2, C1, C2, C5, C7 (Steps 17–18)."""
+
 from math import hypot, radians, sin
 from pathlib import Path
 import yaml
@@ -55,17 +56,23 @@ def test_fixture_clearance_budget_and_three_save_restart_resume_cycles(tmp_path)
         fixture, provider, svc = _make_integrated_service(tmp_path / f'c{cycle}', map_root=map_root)
         with svc:
             if cycle == 0:
-                assert svc.handle_operator_payload(
-                    {'requestId': f'create-{cycle}', 'command': 'create-map', 'mapSelector': 'BuildingA'}
-                )['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload(
+                        {'requestId': f'create-{cycle}', 'command': 'create-map', 'mapSelector': 'BuildingA'}
+                    )['disposition']
+                    == 'accepted'
+                )
                 assert (
                     svc.handle_operator_payload({'requestId': f'start-{cycle}', 'command': 'start'})['disposition']
                     == 'accepted'
                 )
             else:
-                assert svc.handle_operator_payload(
-                    {'requestId': f'sel-{cycle}', 'command': 'select-map', 'mapSelector': 'BuildingA'}
-                )['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload(
+                        {'requestId': f'sel-{cycle}', 'command': 'select-map', 'mapSelector': 'BuildingA'}
+                    )['disposition']
+                    == 'accepted'
+                )
                 # Public restart recovery path: resume -> 3 stationary distinctive scans -> running.
                 provider.set_state(supported=True, stationary=True, sampled_at_ns=fixture.now_ns)
                 svc.poll_return_provider()

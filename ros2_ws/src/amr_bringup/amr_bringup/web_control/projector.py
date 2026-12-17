@@ -1,4 +1,5 @@
 """Pure-Python telemetry projector and RLE occupancy encoder (`BR1.7`, `BR1.8`, `BR1.9`)."""
+
 from __future__ import annotations
 
 import base64
@@ -51,11 +52,7 @@ def classify_mapping_status(mapping_status: dict) -> str:
     mapping_ok = isinstance(mapping_status, dict) and bool(mapping_status.get('ok'))
     if not mapping_ok:
         return 'none'
-    mapping_phase = (
-        mapping_status.get('phase')
-        if mapping_status.get('phase') in VALID_MAPPING_PHASES
-        else 'none'
-    )
+    mapping_phase = mapping_status.get('phase') if mapping_status.get('phase') in VALID_MAPPING_PHASES else 'none'
     map_id = str(mapping_status.get('mapId', 'none'))
     session_origin = str(mapping_status.get('sessionOrigin', 'none'))
     return classify_map(True, map_id, session_origin, mapping_phase)
@@ -280,12 +277,16 @@ class LiveMapTelemetryProjector:
             map_ns = self._last_map_receipt_ns
         map_age_ms = max(0, (now_ns - map_ns) // 1_000_000) if (map_classification != 'none' and map_ns > 0) else None
 
-        lin_vel = float(gate_state['linearVelocityMps']) if (
-            gate_ok and _is_finite(gate_state.get('linearVelocityMps'))
-        ) else None
-        ang_vel = float(gate_state['angularVelocityRadps']) if (
-            gate_ok and _is_finite(gate_state.get('angularVelocityRadps'))
-        ) else None
+        lin_vel = (
+            float(gate_state['linearVelocityMps'])
+            if (gate_ok and _is_finite(gate_state.get('linearVelocityMps')))
+            else None
+        )
+        ang_vel = (
+            float(gate_state['angularVelocityRadps'])
+            if (gate_ok and _is_finite(gate_state.get('angularVelocityRadps')))
+            else None
+        )
         stationary = bool(gate_state.get('stationary', False)) if gate_ok else False
         hw_inhibited = bool(gate_state.get('hardwareInhibited', False)) if gate_ok else True
 

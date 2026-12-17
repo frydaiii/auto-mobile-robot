@@ -1,4 +1,5 @@
 """Operator controls for the opt-in simulation profile."""
+
 from argparse import ArgumentParser
 from time import monotonic_ns
 import json
@@ -30,11 +31,18 @@ def main(argv=None):
         if request['op'] == 'drive':
             state = operate(path, {'op': 'state'})
             now = monotonic_ns()
-            request = {'op': 'drive', 'command': {
-                'gate_epoch': state['gate_epoch'], 'mode_generation': state['generation'],
-                'source_mode': 'manual', 'sequence': now, 'valid_until_ns': now + 250_000_000,
-                'linear': request['linear'], 'angular': request['angular'],
-            }}
+            request = {
+                'op': 'drive',
+                'command': {
+                    'gate_epoch': state['gate_epoch'],
+                    'mode_generation': state['generation'],
+                    'source_mode': 'manual',
+                    'sequence': now,
+                    'valid_until_ns': now + 250_000_000,
+                    'linear': request['linear'],
+                    'angular': request['angular'],
+                },
+            }
         outcome = operate(path, request)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f'{error}\n')

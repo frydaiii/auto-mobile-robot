@@ -1,4 +1,5 @@
 """Launch Nav2 planner_server with nav2_navfn_planner::NavfnPlanner and lifecycle manager."""
+
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -39,23 +40,25 @@ def launch_setup(context):
 
 def generate_launch_description() -> LaunchDescription:
     default_params = str(Path(get_package_share_directory('amr_bringup')) / 'config' / 'nav2_planner.yaml')
-    return LaunchDescription([
-        DeclareLaunchArgument(
-            'use_sim_time',
-            default_value='true',
-            choices=['true', 'false'],
-            description='Use simulation clock when running with Gazebo',
-        ),
-        DeclareLaunchArgument(
-            'nav2_params_file',
-            default_value=default_params,
-            description='Full path to the Nav2 planner_server and global_costmap YAML file',
-        ),
-        DeclareLaunchArgument(
-            'autostart',
-            default_value='true',
-            choices=['true', 'false'],
-            description='Automatically transition planner_server to active state',
-        ),
-        OpaqueFunction(function=launch_setup),
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                'use_sim_time',
+                default_value='true',
+                choices=['true', 'false'],
+                description='Use simulation clock when running with Gazebo',
+            ),
+            DeclareLaunchArgument(
+                'nav2_params_file',
+                default_value=default_params,
+                description='Full path to the Nav2 planner_server and global_costmap YAML file',
+            ),
+            DeclareLaunchArgument(
+                'autostart',
+                default_value='true',
+                choices=['true', 'false'],
+                description='Automatically transition planner_server to active state',
+            ),
+            OpaqueFunction(function=launch_setup),
+        ]
+    )

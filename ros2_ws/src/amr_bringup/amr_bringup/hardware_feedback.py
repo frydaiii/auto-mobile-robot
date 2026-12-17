@@ -1,4 +1,5 @@
 """Conversions from simulated measurements to hardware-style feedback."""
+
 import math
 
 
@@ -26,8 +27,7 @@ class EncoderTicks:
         if self._origin is None or stamp < self._stamp:
             self._origin = angles
         self._stamp = stamp
-        return tuple(round((a - start)*self.cpr/(2*math.pi))
-                     for a, start in zip(angles, self._origin))
+        return tuple(round((a - start) * self.cpr / (2 * math.pi)) for a, start in zip(angles, self._origin))
 
 
 def nearest_range(ranges, minimum, maximum):

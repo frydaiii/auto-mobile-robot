@@ -10,7 +10,10 @@ import pytest
 
 from amr_bringup.physical_link import Kind, MAX_PACKET
 from amr_bringup.physical_mapping_node import (
-    compose, configure_local_ros, run_poll_timer, wait_for_link,
+    compose,
+    configure_local_ros,
+    run_poll_timer,
+    wait_for_link,
 )
 from amr_bringup.physical_robot_adapter import PhysicalMotionGate, PhysicalRobotAdapter
 from amr_bringup.simulation_mode_gate import ModeDriveAdmission, ResumeRequest
@@ -56,8 +59,7 @@ def coupled():
     udp = LoopbackTransport()
     if not PEER.is_file():
         pytest.fail('Build the U3 host CMake targets before running C3 integration')
-    with subprocess.Popen([PEER, str(udp.socket.getsockname()[1])],
-                          stdout=subprocess.PIPE) as process:
+    with subprocess.Popen([PEER, str(udp.socket.getsockname()[1])], stdout=subprocess.PIPE) as process:
         if not select.select([process.stdout], [], [], 3)[0]:
             process.terminate()
             pytest.fail('Native C3 fixture did not report a loopback UDP port')
@@ -87,20 +89,37 @@ def spin_until(adapter, predicate, wait=1.0):
 def authorize(gate, adapter, *, valid_until=None):
     initial = gate.snapshot()
     assert gate.acknowledge(initial.gate_epoch, initial.fault.fault_id)
-    req = ResumeRequest('r-integration', 'mapping-session', initial.gate_epoch,
-                        initial.generation, initial.fault.fault_id, initial.fault.revision,
-                        'new-authorization', True,
-                        valid_until or monotonic_ns() + 10_000_000_000)
+    req = ResumeRequest(
+        'r-integration',
+        'mapping-session',
+        initial.gate_epoch,
+        initial.generation,
+        initial.fault.fault_id,
+        initial.fault.revision,
+        'new-authorization',
+        True,
+        valid_until or monotonic_ns() + 10_000_000_000,
+    )
     assert gate.resume(req) == 'accepted'
     assert spin_until(adapter, lambda: not adapter.waiting_for_permission)
     return initial
 
 
 def propose(gate, auth, sequence=1, validity_ns=130_000_000):
-    return gate.admit(ModeDriveAdmission(
-        auth.gate_epoch, auth.generation, 'autonomous', sequence,
-        monotonic_ns() + validity_ns, 0.2, 0.0, 'mapping-session', 'new-authorization',
-    ), 'autonomous')
+    return gate.admit(
+        ModeDriveAdmission(
+            auth.gate_epoch,
+            auth.generation,
+            'autonomous',
+            sequence,
+            monotonic_ns() + validity_ns,
+            0.2,
+            0.0,
+            'mapping-session',
+            'new-authorization',
+        ),
+        'autonomous',
+    )
 
 
 def test_c3_native_fixture_rejects_delayed_and_duplicate_drive(coupled):
@@ -116,8 +135,12 @@ def test_c3_native_fixture_rejects_delayed_and_duplicate_drive(coupled):
     assert not spin_until(adapter, lambda: 'watchdog' in adapter.controller_fault, wait=0.5)
     udp.delay_drive = False
     # Keep the temporary laptop gate out of the way while observing the independent core.
-    assert adapter.drive(ModeDriveAdmission(initial.gate_epoch, initial.generation, 'autonomous',
-        2, monotonic_ns() + 150_000_000, 0.2, 0.0), monotonic_ns())
+    assert adapter.drive(
+        ModeDriveAdmission(
+            initial.gate_epoch, initial.generation, 'autonomous', 2, monotonic_ns() + 150_000_000, 0.2, 0.0
+        ),
+        monotonic_ns(),
+    )
     assert spin_until(adapter, lambda: 'watchdog' in adapter.controller_fault, wait=0.6)
 
 
@@ -146,10 +169,15 @@ def test_c2_operator_explicit_resume_issues_new_authority_after_reconnect(couple
     runtime = tmp_path / 'run'
     runtime.mkdir(mode=0o700)
     with compose(adapter, runtime, tmp_path / 'maps') as service:
+
         def command(request_id, action, **options):
-            return service.handle_operator_payload({
-                'requestId': request_id, 'command': action, **options,
-            })
+            return service.handle_operator_payload(
+                {
+                    'requestId': request_id,
+                    'command': action,
+                    **options,
+                }
+            )
 
         gate = service.gate
         assert command('create', 'create-map', mapSelector='Lab')['disposition'] == 'accepted'
@@ -157,9 +185,15 @@ def test_c2_operator_explicit_resume_issues_new_authority_after_reconnect(couple
         assert spin_until(adapter, lambda: not adapter.waiting_for_permission)
         initial = gate._authorization
         old_drive = ModeDriveAdmission(
-            initial.gate_epoch, initial.mode_generation, 'autonomous', 1,
-            monotonic_ns() + 200_000_000, 0.2, 0.0,
-            initial.session_id, initial.authorization_id,
+            initial.gate_epoch,
+            initial.mode_generation,
+            'autonomous',
+            1,
+            monotonic_ns() + 200_000_000,
+            0.2,
+            0.0,
+            initial.session_id,
+            initial.authorization_id,
         )
         assert gate.admit(old_drive, 'autonomous')
 
@@ -180,17 +214,25 @@ def test_c2_operator_explicit_resume_issues_new_authority_after_reconnect(couple
         assert not gate.admit(old_drive, 'autonomous')
         resumed = gate._authorization
         assert resumed.authorization_id != initial.authorization_id
-        assert gate.admit(ModeDriveAdmission(
-            resumed.gate_epoch, resumed.mode_generation, 'autonomous', 1,
-            monotonic_ns() + 200_000_000, 0.2, 0.0,
-            resumed.session_id, resumed.authorization_id,
-        ), 'autonomous')
+        assert gate.admit(
+            ModeDriveAdmission(
+                resumed.gate_epoch,
+                resumed.mode_generation,
+                'autonomous',
+                1,
+                monotonic_ns() + 200_000_000,
+                0.2,
+                0.0,
+                resumed.session_id,
+                resumed.authorization_id,
+            ),
+            'autonomous',
+        )
         assert gate.output() == (0.2, 0.0)
 
 
 def test_u3_two_hour_endurance(request):
-    explicit = any(str(arg).endswith('::test_u3_two_hour_endurance')
-                   for arg in request.config.args)
+    explicit = any(str(arg).endswith('::test_u3_two_hour_endurance') for arg in request.config.args)
     if not explicit and os.environ.get('AMR_RUN_ENDURANCE') != '1':
         pytest.skip('Select the endurance test by node identifier to run for two hours')
     adapter, transport, buffers = request.getfixturevalue('coupled')
@@ -242,8 +284,9 @@ def test_u3_two_hour_endurance(request):
     finally:
         elapsed = (monotonic_ns() - start_ns) / 1e9
         cpu_fraction = (process_time() - cpu_start) / elapsed
-        rss_line = next(line for line in Path('/proc/self/status').read_text().splitlines()
-                        if line.startswith('VmHWM:'))
+        rss_line = next(
+            line for line in Path('/proc/self/status').read_text().splitlines() if line.startswith('VmHWM:')
+        )
         node.destroy_node()
         rclpy.try_shutdown()
     adapter_cpu_fraction = callback_cpu_ns / (elapsed * 1e9)
@@ -256,10 +299,12 @@ def test_u3_two_hour_endurance(request):
             p95_ms = (index + 1) / 10
             break
     samples = transport.telemetry - samples_at_start
-    print(f'C6 endurance elapsed={elapsed:.3f}s datagrams={samples} p95={p95_ms:.1f}ms '
-          f'process_cpu={cpu_fraction:.3%} adapter_cpu={adapter_cpu_fraction:.3%} '
-          f'rss={rss_mib:.2f}MiB controller_buffers={buffers}B '
-          f'drive_admissions={successes}/{last_sequence}')
+    print(
+        f'C6 endurance elapsed={elapsed:.3f}s datagrams={samples} p95={p95_ms:.1f}ms '
+        f'process_cpu={cpu_fraction:.3%} adapter_cpu={adapter_cpu_fraction:.3%} '
+        f'rss={rss_mib:.2f}MiB controller_buffers={buffers}B '
+        f'drive_admissions={successes}/{last_sequence}'
+    )
     assert inhibition is None, f'Continuous run ended at {elapsed:.3f}s: {inhibition}'
     assert samples >= 118 * elapsed
     assert successes >= 19.5 * elapsed

@@ -1,4 +1,5 @@
 """Typed robot feedback and monotonic admission for the local simulation profile."""
+
 from dataclasses import dataclass
 from math import isfinite
 from time import monotonic_ns
@@ -23,12 +24,16 @@ class Lidar:
 
     def valid(self):
         scalars = (self.angle_start, self.angle_increment, self.range_min, self.range_max)
-        return (all(map(finite, scalars)) and self.angle_increment > 0
-                and 0 <= self.range_min < self.range_max
-                and isinstance(self.ranges, tuple)
-                and 0 < len(self.ranges) <= 8192
-                and all(value is None or finite(value) and self.range_min <= value <= self.range_max
-                        for value in self.ranges))
+        return (
+            all(map(finite, scalars))
+            and self.angle_increment > 0
+            and 0 <= self.range_min < self.range_max
+            and isinstance(self.ranges, tuple)
+            and 0 < len(self.ranges) <= 8192
+            and all(
+                value is None or finite(value) and self.range_min <= value <= self.range_max for value in self.ranges
+            )
+        )
 
 
 @dataclass(frozen=True)
@@ -39,8 +44,7 @@ class WheelFeedback:
     right_velocity: float
 
     def valid(self):
-        return all(map(finite, (self.left_position, self.right_position,
-                                self.left_velocity, self.right_velocity)))
+        return all(map(finite, (self.left_position, self.right_position, self.left_velocity, self.right_velocity)))
 
 
 @dataclass(frozen=True)
@@ -49,8 +53,10 @@ class Imu:
     linear_acceleration: tuple[float, float, float]
 
     def valid(self):
-        return all(isinstance(vector, tuple) and len(vector) == 3 and all(map(finite, vector))
-                   for vector in (self.angular_velocity, self.linear_acceleration))
+        return all(
+            isinstance(vector, tuple) and len(vector) == 3 and all(map(finite, vector))
+            for vector in (self.angular_velocity, self.linear_acceleration)
+        )
 
 
 PAYLOAD_TYPES = {'lidar': Lidar, 'wheel_feedback': WheelFeedback, 'imu': Imu}
@@ -77,8 +83,7 @@ class StreamHealth:
 class RobotObservations:
     """One trusted producer epoch with a deadline per required stream."""
 
-    def __init__(self, epoch: str, clock: Callable[[], int] = monotonic_ns,
-                 max_age_ns: int = MAX_AGE_NS):
+    def __init__(self, epoch: str, clock: Callable[[], int] = monotonic_ns, max_age_ns: int = MAX_AGE_NS):
         if not 0 < max_age_ns <= MAX_AGE_NS:
             raise ValueError('invalid feedback freshness bound')
         self._clock = clock
@@ -118,8 +123,12 @@ class RobotObservations:
 
     def _invalid_reason(self, sample):
         now = self._clock()
-        if (type(sample.sampled_at_ns) is not int or sample.sampled_at_ns < 0
-                or type(sample.capture_ns) is not int or not 0 <= sample.capture_ns <= now):
+        if (
+            type(sample.sampled_at_ns) is not int
+            or sample.sampled_at_ns < 0
+            or type(sample.capture_ns) is not int
+            or not 0 <= sample.capture_ns <= now
+        ):
             return 'unknown or invalid capture time'
         if now >= sample.capture_ns + self._max_age_ns:
             return 'capture deadline elapsed'

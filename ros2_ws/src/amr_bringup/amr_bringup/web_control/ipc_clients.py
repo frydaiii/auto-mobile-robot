@@ -1,4 +1,5 @@
 """Owner-only local AF_UNIX IPC adapters (`C-IPC-01`, `C-IPC-02`)."""
+
 from __future__ import annotations
 
 import json

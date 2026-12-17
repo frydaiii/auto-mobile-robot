@@ -1,4 +1,5 @@
 """Validate launch outputs against installed assets without starting Gazebo."""
+
 import importlib.util
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -22,8 +23,7 @@ def test_mapping_launch_connects_installed_assets(gui, rviz):
     assert {a.name for a in args} == {'gui', 'rviz', 'hardware_config'}
     context = LaunchContext()
     context.launch_configurations.update(gui=gui, rviz=rviz)
-    context.launch_configurations['hardware_config'] = str(
-        Path(__file__).parents[1] / 'config/hardware.yaml')
+    context.launch_configurations['hardware_config'] = str(Path(__file__).parents[1] / 'config/hardware.yaml')
     actions = module.launch_setup(context)
     includes = [a for a in actions if isinstance(a, IncludeLaunchDescription)]
     gz_args = dict(includes[0].launch_arguments)['gz_args']
@@ -37,7 +37,10 @@ def test_mapping_launch_connects_installed_assets(gui, rviz):
     rviz_node = nodes[-1]
     assert rviz_node.condition.evaluate(context) == (rviz == 'true')
     # Expand the same installed geometry that launch passes to state publishing.
-    robot = ET.fromstring(module.xacro.process_file(str(Path(
-        get_package_share_directory('amr_description')) / 'urdf/amr.urdf.xacro')).toxml())
+    robot = ET.fromstring(
+        module.xacro.process_file(
+            str(Path(get_package_share_directory('amr_description')) / 'urdf/amr.urdf.xacro')
+        ).toxml()
+    )
     links = {link.attrib['name'] for link in robot.findall('link')}
     assert {'base_link', 'lidar_link', 'left_wheel_link', 'right_wheel_link'} <= links

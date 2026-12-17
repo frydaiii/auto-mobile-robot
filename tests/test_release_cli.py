@@ -1,4 +1,3 @@
-
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 import io
@@ -29,11 +28,27 @@ class ReleaseCliTest(unittest.TestCase):
     def fixture_command(self, smoke_test=None, inputs=None):
         if inputs is None:
             inputs = self.inputs
-        return self.invoke([
-            "build", "--fixture", "--input", str(inputs), "--staging", str(self.stage),
-            "--output", str(self.output), "--version", "1.2.3", "--revision", REVISION,
-            "--run-id", "42", "--run-attempt", "2",
-        ], smoke_test)
+        return self.invoke(
+            [
+                "build",
+                "--fixture",
+                "--input",
+                str(inputs),
+                "--staging",
+                str(self.stage),
+                "--output",
+                str(self.output),
+                "--version",
+                "1.2.3",
+                "--revision",
+                REVISION,
+                "--run-id",
+                "42",
+                "--run-attempt",
+                "2",
+            ],
+            smoke_test,
+        )
 
     def invoke(self, arguments, smoke_test=None):
         with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
@@ -111,9 +126,21 @@ class ReleaseCliTest(unittest.TestCase):
 
     def test_production_candidate_cannot_bind_to_a_non_checkout_revision(self):
         args = [
-            "build", "--input", str(self.inputs), "--staging", str(self.stage),
-            "--output", str(self.output), "--version", "1.2.3", "--revision", REVISION,
-            "--run-id", "42", "--run-attempt", "2",
+            "build",
+            "--input",
+            str(self.inputs),
+            "--staging",
+            str(self.stage),
+            "--output",
+            str(self.output),
+            "--version",
+            "1.2.3",
+            "--revision",
+            REVISION,
+            "--run-id",
+            "42",
+            "--run-attempt",
+            "2",
         ]
         status, _, error = self.invoke(args)
         self.assertEqual(status, 1)
@@ -122,28 +149,57 @@ class ReleaseCliTest(unittest.TestCase):
 
     def test_production_rejects_caller_provider_json_even_when_checkout_matches(self):
         with patch("scripts.amr_release._require_clean_checkout"):
-            status, _, error = self.invoke([
-                "build", "--input", str(self.inputs), "--staging", str(self.stage),
-                "--output", str(self.output), "--version", "1.2.3", "--revision", REVISION,
-                "--run-id", "42", "--run-attempt", "2",
-            ])
+            status, _, error = self.invoke(
+                [
+                    "build",
+                    "--input",
+                    str(self.inputs),
+                    "--staging",
+                    str(self.stage),
+                    "--output",
+                    str(self.output),
+                    "--version",
+                    "1.2.3",
+                    "--revision",
+                    REVISION,
+                    "--run-id",
+                    "42",
+                    "--run-attempt",
+                    "2",
+                ]
+            )
         self.assertEqual(status, 1)
         self.assertIn("fixture only", error)
         self.assertFalse(self.output.exists())
 
     def test_production_rejects_substituted_required_firmware(self):
         hashes = {name: sha256(b"verified").hexdigest() for name in FIRMWARE_FILES}
-        with patch("scripts.amr_release._require_clean_checkout"), patch(
-            "scripts.amr_release.fetch_qualification",
-            return_value=(provider_records(), hashes, {"testFirst": "record"}, {}),
-        ), patch(
-            "scripts.amr_release._stage_qualified_checkout",
-            return_value=self.stage,
+        with (
+            patch("scripts.amr_release._require_clean_checkout"),
+            patch(
+                "scripts.amr_release.fetch_qualification",
+                return_value=(provider_records(), hashes, {"testFirst": "record"}, {}),
+            ),
+            patch(
+                "scripts.amr_release._stage_qualified_checkout",
+                return_value=self.stage,
+            ),
         ):
-            status, _, error = self.invoke([
-                "build", "--output", str(self.output),
-                "--version", "1.2.3", "--revision", REVISION, "--run-id", "42", "--run-attempt", "2",
-            ])
+            status, _, error = self.invoke(
+                [
+                    "build",
+                    "--output",
+                    str(self.output),
+                    "--version",
+                    "1.2.3",
+                    "--revision",
+                    REVISION,
+                    "--run-id",
+                    "42",
+                    "--run-attempt",
+                    "2",
+                ]
+            )
         self.assertEqual(status, 1)
         self.assertIn("qualified C6 firmware", error)
         self.assertEqual(list(self.output.iterdir()), [])
@@ -154,16 +210,32 @@ class ReleaseCliTest(unittest.TestCase):
             (self.stage / "firmware" / name).write_bytes(data)
         hashes = {name: sha256(data).hexdigest() for name, data in firmware.items()}
         references = {"run": "run-id", "providers": {}, "reports": {}, "testFirst": "record"}
-        with patch("scripts.amr_release._require_clean_checkout"), patch(
-            "scripts.amr_release.fetch_qualification",
-            return_value=(provider_records(), hashes, references, firmware),
-        ), patch(
-            "scripts.amr_release._stage_qualified_checkout", return_value=self.stage,
-        ) as stage:
-            status, _, error = self.invoke([
-                "build", "--output", str(self.output), "--version", "1.2.3",
-                "--revision", REVISION, "--run-id", "42", "--run-attempt", "2",
-            ])
+        with (
+            patch("scripts.amr_release._require_clean_checkout"),
+            patch(
+                "scripts.amr_release.fetch_qualification",
+                return_value=(provider_records(), hashes, references, firmware),
+            ),
+            patch(
+                "scripts.amr_release._stage_qualified_checkout",
+                return_value=self.stage,
+            ) as stage,
+        ):
+            status, _, error = self.invoke(
+                [
+                    "build",
+                    "--output",
+                    str(self.output),
+                    "--version",
+                    "1.2.3",
+                    "--revision",
+                    REVISION,
+                    "--run-id",
+                    "42",
+                    "--run-attempt",
+                    "2",
+                ]
+            )
         self.assertEqual(status, 0, error)
         self.assertEqual(stage.call_args.args[1], firmware)
         final = self.output / "amr-1.2.3"
@@ -208,9 +280,7 @@ class ReleaseCliTest(unittest.TestCase):
         priv = self.root / "priv_stage"
         priv.mkdir()
         with patch("scripts.amr_release.subprocess.run") as run_mock:
-            staged = amr_release._stage_qualified_checkout(
-                priv, {n: b"bin" for n in FIRMWARE_FILES}
-            )
+            staged = amr_release._stage_qualified_checkout(priv, {n: b"bin" for n in FIRMWARE_FILES})
             self.assertTrue(staged.as_posix().endswith("build/staging"))
             self.assertIn("stage", run_mock.call_args.args[0])
             amr_release.smoke_installed_ros(self.root)
@@ -235,13 +305,29 @@ class ReleaseCliTest(unittest.TestCase):
             (self.stage / "firmware" / name).write_bytes(data)
         hashes = {name: sha256(data).hexdigest() for name, data in firmware.items()}
         refs = {"run": "r", "providers": {}, "reports": {}, "testFirst": "t"}
-        with patch("scripts.amr_release._require_clean_checkout"), patch(
-            "scripts.amr_release.fetch_qualification", return_value=(provider_records(), hashes, refs, firmware),
-        ), patch("scripts.amr_release._stage_qualified_checkout", return_value=self.stage):
-            status, _, err = self.invoke([
-                "build", "--output", str(self.output), "--version", "2.0.0",
-                "--revision", REVISION, "--run-id", "42", "--run-attempt", "2",
-            ])
+        with (
+            patch("scripts.amr_release._require_clean_checkout"),
+            patch(
+                "scripts.amr_release.fetch_qualification",
+                return_value=(provider_records(), hashes, refs, firmware),
+            ),
+            patch("scripts.amr_release._stage_qualified_checkout", return_value=self.stage),
+        ):
+            status, _, err = self.invoke(
+                [
+                    "build",
+                    "--output",
+                    str(self.output),
+                    "--version",
+                    "2.0.0",
+                    "--revision",
+                    REVISION,
+                    "--run-id",
+                    "42",
+                    "--run-attempt",
+                    "2",
+                ]
+            )
         self.assertEqual(status, 0, err)
         p_arch = self.output / "amr-2.0.0/amr-2.0.0.tar.gz"
         p_ev = self.output / "amr-2.0.0/release-evidence.json"
@@ -253,4 +339,3 @@ class ReleaseCliTest(unittest.TestCase):
         self.assertIn("qualification references are missing", err)
         with self.assertRaisesRegex(ValueError, "missing qualified"):
             amr_release._verify_qualified_firmware({"payloads": {}}, {})
-

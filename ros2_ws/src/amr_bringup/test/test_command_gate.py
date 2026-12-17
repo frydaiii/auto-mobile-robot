@@ -1,4 +1,5 @@
 """The gate must stop on stale or malformed commands and bound both axes."""
+
 import math
 import unittest
 
@@ -13,8 +14,8 @@ class CommandGateTest(unittest.TestCase):
         gate = CommandGate()
         gate.receive(2.0, -3.0, 1.0)
         forward = gate.output(1.1)
-        self.assertLessEqual(abs(forward[0] - forward[1]*0.11), 0.065*math.pi + 1e-12)
-        self.assertAlmostEqual(forward[1]/forward[0], -4.0)
+        self.assertLessEqual(abs(forward[0] - forward[1] * 0.11), 0.065 * math.pi + 1e-12)
+        self.assertAlmostEqual(forward[1] / forward[0], -4.0)
         gate.receive(-2.0, 3.0, 1.2)
         self.assertEqual(gate.output(1.3), tuple(-v for v in forward))
 
@@ -22,8 +23,8 @@ class CommandGateTest(unittest.TestCase):
         gate = CommandGate(wheel_radius=0.05, wheel_separation=0.4, max_wheel_rpm=30)
         gate.receive(0.15, 0.6, 1.0)
         v, w = gate.output(1.1)
-        self.assertAlmostEqual(v + w*0.2, math.pi*0.05)
-        self.assertAlmostEqual(w/v, 4.0)
+        self.assertAlmostEqual(v + w * 0.2, math.pi * 0.05)
+        self.assertAlmostEqual(w / v, 4.0)
 
     def test_bumpers_require_fresh_clear_feedback_and_new_command(self):
         gate = CommandGate(require_bumpers=True)
@@ -70,8 +71,15 @@ class CommandGateTest(unittest.TestCase):
         self.assertEqual(gate.output(2.0), (0.0, 0.0))
 
     def test_configuration_must_be_positive_and_finite(self):
-        for name in ('linear_limit', 'angular_limit', 'timeout', 'wheel_radius',
-                     'wheel_separation', 'max_wheel_rpm', 'bumper_timeout'):
+        for name in (
+            'linear_limit',
+            'angular_limit',
+            'timeout',
+            'wheel_radius',
+            'wheel_separation',
+            'max_wheel_rpm',
+            'bumper_timeout',
+        ):
             for value in (0.0, -1.0, math.inf, math.nan):
                 with self.assertRaises(ValueError):
                     CommandGate(**{name: value})

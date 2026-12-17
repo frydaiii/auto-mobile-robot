@@ -71,7 +71,6 @@ def test_simulation_adapter_rejects_at_expiry_and_unknown_capture(fixture):
 
 def test_simulation_adapter_marks_nonfinite_payload_invalid(fixture):
     sample = fixture.observation('imu')
-    invalid = replace(sample, payload=replace(
-        sample.payload, angular_velocity=(0.0, float('inf'), 0.0)))
+    invalid = replace(sample, payload=replace(sample.payload, angular_velocity=(0.0, float('inf'), 0.0)))
     assert not fixture.adapter.accept(invalid)
     assert fixture.adapter.health()['imu'].status == 'invalid'
