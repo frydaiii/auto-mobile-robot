@@ -8,8 +8,6 @@ from pathlib import Path
 import struct
 import zlib
 
-import pytest
-
 from amr_bringup.web_control.server import (
     BrowserClientSession,
     EXIT_BIND_ERROR,

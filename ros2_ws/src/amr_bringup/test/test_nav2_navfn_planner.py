@@ -411,7 +411,10 @@ def test_nav2_planner_client_non_blocking_mode_completes_without_stalling():
     action_server = ActionServer(server_node, ComputePathToPose, action_name, execute_cb)
     stop_event = threading.Event()
     thread = threading.Thread(
-        target=lambda: [server_exec.spin_once(timeout_sec=0.01) for _ in iter(lambda: stop_event.is_set() or not rclpy.ok(), True)],
+        target=lambda: [
+            server_exec.spin_once(timeout_sec=0.01)
+            for _ in iter(lambda: stop_event.is_set() or not rclpy.ok(), True)
+        ],
         daemon=True,
     )
     thread.start()

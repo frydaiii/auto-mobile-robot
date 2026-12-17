@@ -21,15 +21,18 @@ fail() {
 
 base_ros() {
     unset AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH
+    # shellcheck source=/dev/null
     source /opt/ros/lyrical/setup.bash
 }
 
 build_ros() {
     local install="$1"
+    local base_dir="${ros_work_base:-$work}"
     shift
     base_ros
-    colcon --log-base "$work/log" build --base-paths "${source_root:-ros2_ws/src}" \
-        --build-base "$work/build" --install-base "$install" --merge-install "$@"
+    colcon --log-base "$base_dir/log" build --base-paths "${source_root:-ros2_ws/src}" \
+        --build-base "$base_dir/build" --install-base "$install" --merge-install "$@"
+    # shellcheck source=/dev/null
     source "$install/local_setup.bash"
 }
 
@@ -46,7 +49,7 @@ build_release_ros() (
             "$source_checkout/ros2_ws/src/amr_bringup/web_static/"
     fi
     source_root="$source_checkout/ros2_ws/src"
-    work="$source_checkout"
+    ros_work_base="$source_checkout"
     build_ros "$local_install"
 
     # A regular colcon install moves the Python module away from this
@@ -277,6 +280,7 @@ provider_record() {
         printf '%s diagnostics passed. Release evidence is issued by the qualification workflow.\n' "$1"
         return
     fi
+    # shellcheck disable=SC2016
     python3 -c '
 import json, os, platform, subprocess, sys
 from pathlib import Path
@@ -318,6 +322,7 @@ Path(directory, name + ".json").write_text(json.dumps(source, indent=2) + "\n", 
 
 activate_idf() {
     if [[ -n "${AMR_ESP_IDF_EXPORT:-}" ]]; then
+        # shellcheck source=/dev/null
         source "$AMR_ESP_IDF_EXPORT"
     fi
     command -v idf.py >/dev/null || fail "activate ESP-IDF v6.1.1 before C6"

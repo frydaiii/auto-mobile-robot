@@ -183,7 +183,9 @@ def match_scan_to_map(
                     if key > best_key:
                         best_key = key
                         best_pose = (tx, ty, tyaw)
-        refined.append((best_key[0], best_key[1], PoseClusterHypothesis(best_pose[0], best_pose[1], best_pose[2], best_key[0])))
+        refined.append(
+            (best_key[0], best_key[1], PoseClusterHypothesis(best_pose[0], best_pose[1], best_pose[2], best_key[0]))
+        )
 
     refined.sort(key=lambda item: (item[0], item[1]), reverse=True)
     clusters: list[PoseClusterHypothesis] = []

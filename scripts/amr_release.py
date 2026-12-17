@@ -217,7 +217,8 @@ def _verify(args):
     )
     if not evidence["fixture"]:
         qualification = evidence.get("qualification")
-        if not isinstance(qualification, dict) or not {"run", "providers", "reports", "testFirst"} <= qualification.keys():
+        required_keys = {"run", "providers", "reports", "testFirst"}
+        if not isinstance(qualification, dict) or not required_keys <= qualification.keys():
             raise ValueError("production release qualification references are missing")
         _verify_qualified_firmware(manifest, qualification.get("firmware"))
     return manifest["sourceRevision"]

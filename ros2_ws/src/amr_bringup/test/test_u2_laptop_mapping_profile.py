@@ -79,7 +79,12 @@ def test_c7_legacy_requests_unsupported_charging_intent_and_ready_distinction(tm
         return_provider=None,
         clock=lambda: fixture.now_ns,
     ) as svc:
-        assert svc.handle_operator_payload({'requestId': 'l1', 'command': 'create-map', 'mapSelector': 'M1'})['disposition'] == 'accepted'
+        assert (
+            svc.handle_operator_payload({'requestId': 'l1', 'command': 'create-map', 'mapSelector': 'M1'})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         pause_ack = svc.handle_operator_payload({'requestId': 'l2', 'command': 'pause'})
         assert pause_ack['disposition'] == 'accepted'
         svc.step_once()
@@ -259,7 +264,12 @@ def test_step_once_live_pipeline_consumes_observations_drives_gate_and_checkpoin
         gate=gate,
         backend=backend,
     ) as svc:
-        assert svc.handle_operator_payload({'requestId': 'r1', 'command': 'create-map', 'mapSelector': 'LiveRoom'})['disposition'] == 'accepted'
+        assert (
+            svc.handle_operator_payload({'requestId': 'r1', 'command': 'create-map', 'mapSelector': 'LiveRoom'})[
+                'disposition'
+            ]
+            == 'accepted'
+        )
         svc.backend.select_new_map(svc.status_snapshot()['mapId'], origin=(-2.0, -2.0))
         assert svc.handle_operator_payload({'requestId': 'r2', 'command': 'start'})['disposition'] == 'accepted'
 

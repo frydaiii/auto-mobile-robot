@@ -58,7 +58,10 @@ def test_fixture_clearance_budget_and_three_save_restart_resume_cycles(tmp_path)
                 assert svc.handle_operator_payload(
                     {'requestId': f'create-{cycle}', 'command': 'create-map', 'mapSelector': 'BuildingA'}
                 )['disposition'] == 'accepted'
-                assert svc.handle_operator_payload({'requestId': f'start-{cycle}', 'command': 'start'})['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload({'requestId': f'start-{cycle}', 'command': 'start'})['disposition']
+                    == 'accepted'
+                )
             else:
                 assert svc.handle_operator_payload(
                     {'requestId': f'sel-{cycle}', 'command': 'select-map', 'mapSelector': 'BuildingA'}
@@ -66,12 +69,17 @@ def test_fixture_clearance_budget_and_three_save_restart_resume_cycles(tmp_path)
                 # Public restart recovery path: resume -> 3 stationary distinctive scans -> running.
                 provider.set_state(supported=True, stationary=True, sampled_at_ns=fixture.now_ns)
                 svc.poll_return_provider()
-                assert svc.handle_operator_payload({'requestId': f'res-{cycle}', 'command': 'resume'})['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload({'requestId': f'res-{cycle}', 'command': 'resume'})['disposition']
+                    == 'accepted'
+                )
                 assert svc.status_snapshot()['phase'] == 'recovering'
                 for seq in range(2, 5):
                     fixture.advance(0.05)
                     fixture.refresh()
-                    svc.coordinator.update_support(supported=True, stationary=True, sequence=seq, sampled_at_ns=fixture.now_ns)
+                    svc.coordinator.update_support(
+                        supported=True, stationary=True, sequence=seq, sampled_at_ns=fixture.now_ns
+                    )
                     svc.coordinator.submit_recovery_scan(
                         RecoveryScanEvidence(
                             stationary=True,
@@ -93,7 +101,10 @@ def test_fixture_clearance_budget_and_three_save_restart_resume_cycles(tmp_path)
                 occupied_cells=[(0, 0), (1, 0), (0, 1)],
                 observed_at_ns=fixture.now_ns,
             )
-            assert svc.handle_operator_payload({'requestId': f'stop-{cycle}', 'command': 'stop'})['disposition'] == 'accepted'
+            assert (
+                svc.handle_operator_payload({'requestId': f'stop-{cycle}', 'command': 'stop'})['disposition']
+                == 'accepted'
+            )
             svc.step_once()
             assert svc.status_snapshot()['phase'] == 'stopped'
             free_counts.append(svc.backend.live_map(map_id).occupancy.cells.count(0))
@@ -147,7 +158,9 @@ def test_integrated_distinctive_open_and_tight_recovery_and_ambiguous_stopped(tm
             for seq in range(11, 14):
                 fixture.advance(0.05)
                 fixture.refresh()
-                svc.coordinator.update_support(supported=True, stationary=True, sequence=seq, sampled_at_ns=fixture.now_ns)
+                svc.coordinator.update_support(
+                    supported=True, stationary=True, sequence=seq, sampled_at_ns=fixture.now_ns
+                )
                 svc.coordinator.submit_recovery_scan(
                     RecoveryScanEvidence(
                         stationary=True,

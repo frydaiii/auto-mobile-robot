@@ -84,7 +84,9 @@ def _evidence(records, contract, provider, required, identity):
             raise ValueError(f"{contract} duplicate evidence check: {check}")
         for field in ("sourceRevision", "profile", "interfaceVersions"):
             if record.get(field) != provider[field]:
-                raise ValueError(f"{contract} {check} evidence has a mismatched {field} binding (revision/profile/interface)")
+                raise ValueError(
+                    f"{contract} {check} evidence has a mismatched {field} binding (revision/profile/interface)"
+                )
         environment = _label(record.get("environment"), f"{contract} evidence environment")
         outcome = record.get("outcome")
         if check in required:

@@ -1,5 +1,4 @@
 """TDD unit tests for U2 session coordinator, recovery controller, and charging return (Step 11)."""
-import pytest
 
 
 def _make_runtime(tmp_path):
@@ -384,7 +383,10 @@ def test_scan_to_map_relocalization_recovers_distinctive_and_rejects_symmetric_w
     rec = RecoveryController()
     rec.start_attempt('att-1', 'sess-1', 'map-dist', 1_000)
     for i in range(3):
-        attempt = rec.evaluate_scan(match_scan_to_map(distinctive, scan, stationary=True), now_ns=1_000 + (i + 1) * 100_000_000)
+        attempt = rec.evaluate_scan(
+            match_scan_to_map(distinctive, scan, stationary=True),
+            now_ns=1_000 + (i + 1) * 100_000_000,
+        )
     assert attempt is not None and attempt.outcome == 'succeeded'
     assert attempt.candidatePose is not None
     assert hypot(attempt.candidatePose.x - true_x, attempt.candidatePose.y - true_y) <= FROZEN_TRANSLATION_TOL_M
@@ -396,7 +398,10 @@ def test_scan_to_map_relocalization_recovers_distinctive_and_rejects_symmetric_w
     sym_rec = RecoveryController()
     sym_rec.start_attempt('att-2', 'sess-1', 'map-sym', 1_000)
     for i in range(3):
-        sym_attempt = sym_rec.evaluate_scan(match_scan_to_map(symmetric, sym_scan, stationary=True), now_ns=1_000 + (i + 1) * 100_000_000)
+        sym_attempt = sym_rec.evaluate_scan(
+            match_scan_to_map(symmetric, sym_scan, stationary=True),
+            now_ns=1_000 + (i + 1) * 100_000_000,
+        )
     assert sym_attempt is not None and sym_attempt.outcome == 'active'
 
 

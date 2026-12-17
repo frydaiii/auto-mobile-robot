@@ -319,6 +319,8 @@ test('rasterizeOccupancyToRgba flips Y and rasterizes 400x400 grid within 16 ms 
   cells[(height - 1) * width] = 0; // top-left cell -> pixel row 0
 
   const rgba = new Uint8ClampedArray(width * height * 4);
+  // Warm up V8 JIT before measuring steady-state frame rasterization under coverage instrumentation.
+  rasterizeOccupancyToRgba(cells, width, height, rgba);
   const start = performance.now();
   rasterizeOccupancyToRgba(cells, width, height, rgba);
   const elapsedMs = performance.now() - start;

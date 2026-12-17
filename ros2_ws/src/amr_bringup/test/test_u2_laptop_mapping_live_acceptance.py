@@ -1,9 +1,7 @@
 """Fail-closed C5 integrated live mapping, ROS SLAM Toolbox, and 2-hour 100 m^2 acceptance suite."""
-from dataclasses import replace
 from math import ceil, cos, hypot, pi, radians, sin
 import os
 from pathlib import Path
-import socket
 import subprocess
 from time import monotonic, monotonic_ns, process_time, sleep
 import yaml
@@ -306,7 +304,10 @@ def test_c5_live_three_restart_cycles_and_named_map_isolation(tmp_path):
                     {'requestId': f'cr-{cycle}', 'command': 'create-map', 'mapSelector': 'BuildingLive'}
                 )['disposition'] == 'accepted'
                 svc.odometry.reset_origin(*start_pose)
-                assert svc.handle_operator_payload({'requestId': f'st-{cycle}', 'command': 'start'})['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload({'requestId': f'st-{cycle}', 'command': 'start'})['disposition']
+                    == 'accepted'
+                )
             else:
                 assert svc.handle_operator_payload(
                     {'requestId': f'sel-{cycle}', 'command': 'select-map', 'mapSelector': 'BuildingLive'}
@@ -314,7 +315,10 @@ def test_c5_live_three_restart_cycles_and_named_map_isolation(tmp_path):
                 # Reloaded map starts with invalid pose; stationary scans recover pose without ground truth.
                 provider.set_state(supported=True, stationary=True, sampled_at_ns=rig.now_ns)
                 svc.poll_return_provider()
-                assert svc.handle_operator_payload({'requestId': f'res-{cycle}', 'command': 'resume'})['disposition'] == 'accepted'
+                assert (
+                    svc.handle_operator_payload({'requestId': f'res-{cycle}', 'command': 'resume'})['disposition']
+                    == 'accepted'
+                )
                 assert svc.status_snapshot()['phase'] == 'recovering'
                 # Place robot at the mapped distinctive spot (0.75, 0.75, 0.0) for stationary recovery.
                 rig.x, rig.y, rig.yaw = (0.75, 0.75, 0.0)
@@ -337,7 +341,10 @@ def test_c5_live_three_restart_cycles_and_named_map_isolation(tmp_path):
                 rig.step_physics(lin, ang, 0.15)
                 rig.emit_observations()
                 svc.step_once()
-            assert svc.handle_operator_payload({'requestId': f'stop-{cycle}', 'command': 'stop'})['disposition'] == 'accepted'
+            assert (
+                svc.handle_operator_payload({'requestId': f'stop-{cycle}', 'command': 'stop'})['disposition']
+                == 'accepted'
+            )
             svc.step_once()
             assert svc.status_snapshot()['phase'] == 'stopped'
             free_counts.append(svc.store.load_current(map_id).occupancySnapshot.cells.count(0))
@@ -408,7 +415,8 @@ def test_c5_live_charging_return_open_tight_ambiguous_and_ordinary_stop(tmp_path
     u = cfg['uncertainty_budget_m']
     t_lim = cfg['frozen_limits']['translation_error_max_m']
     h_lim = radians(cfg['frozen_limits']['heading_error_max_deg'])
-    assert t_lim + 2.0 * r * sin(h_lim / 2.0) + u < cfg['scenarios']['tight_clearance_distinctive']['minimum_clearance_m']
+    min_clearance = cfg['scenarios']['tight_clearance_distinctive']['minimum_clearance_m']
+    assert t_lim + 2.0 * r * sin(h_lim / 2.0) + u < min_clearance
 
     distinctive = _build_world_grid('world', width=24, height=20, resolution=0.10, walls=_distinctive_walls())
     # Open and tight-clearance distinctive poses (ground truth used ONLY to simulate sensor scans & assert error).
@@ -671,7 +679,9 @@ def test_c5_two_hour_100m2_live_mapping_endurance(request, tmp_path):
         for arg in request.config.args
     )
     if not explicit and os.environ.get('AMR_RUN_ENDURANCE') != '1':
-        pytest.skip('Target test_u2_laptop_mapping_live_acceptance.py directly or set AMR_RUN_ENDURANCE=1 for 2h C5 run')
+        pytest.skip(
+            'Target test_u2_laptop_mapping_live_acceptance.py directly or set AMR_RUN_ENDURANCE=1 for 2h C5 run'
+        )
 
     metrics = _run_100m2_mapping_workload(tmp_path, duration_sec=7200.0, simulated_step_sec=None)
     print(

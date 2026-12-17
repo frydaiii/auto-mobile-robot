@@ -39,7 +39,10 @@ def _archive_version(path):
 def _allowed(name):
     if name in FIXED_PAYLOADS | {"README.md", "firmware/bootloader.bin", "firmware/partition-table.bin"}:
         return True
-    if re.fullmatch(r"ros/(?:\.colcon_install_layout|(?:local_)?setup\.(?:sh|bash|zsh|ps1)|_local_setup_util_(?:sh|ps1)\.py)", name):
+    if re.fullmatch(
+        r"ros/(?:\.colcon_install_layout|(?:local_)?setup\.(?:sh|bash|zsh|ps1)|_local_setup_util_(?:sh|ps1)\.py)",
+        name,
+    ):
         return True
     if name.startswith("ros/lib/amr_bringup/"):
         return name.removeprefix("ros/lib/amr_bringup/") in ROS_COMMANDS
@@ -49,7 +52,11 @@ def _allowed(name):
         return True
     if re.fullmatch(r"ros/lib/python3\.[0-9]+/site-packages/config/laptop_mapping\.yaml", name):
         return True
-    if re.fullmatch(r"ros/lib/python3\.[0-9]+/site-packages/amr_bringup-[A-Za-z0-9.-]+\.egg-info/(?:PKG-INFO|zip-safe|[A-Za-z_]+\.txt)", name):
+    if re.fullmatch(
+        r"ros/lib/python3\.[0-9]+/site-packages/"
+        r"amr_bringup-[A-Za-z0-9.-]+\.egg-info/(?:PKG-INFO|zip-safe|[A-Za-z_]+\.txt)",
+        name,
+    ):
         return True
     parts = PurePosixPath(name).parts
     if parts[:2] != ("ros", "share"):
