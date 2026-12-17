@@ -16,12 +16,18 @@ On another machine, install the dependencies below and build first. The runner
 resolves the workspace from its own location and supports Ubuntu or Windows/WSL:
 
 ```bash
-# From the repository root, in Ubuntu (two terminals):
+# Primary unified simulation + local offline Web Control UI (prints local + LAN URLs on :8080):
+bash .agents/skills/run-amr-project/scripts/run.sh web
+# Optional headless web-control simulation:
+bash .agents/skills/run-amr-project/scripts/run.sh web gui:=false rviz:=false
+# Legacy standalone RViz + keyboard driving (two terminals):
 bash .agents/skills/run-amr-project/scripts/run.sh launch
 bash .agents/skills/run-amr-project/scripts/run.sh keyboard
-# Optional headless launch:
+# Optional headless legacy launch:
 bash .agents/skills/run-amr-project/scripts/run.sh launch gui:=false rviz:=false
 ```
+
+> **Note:** The local offline Web Control UI (`amr_web_gateway` serving pre-built `web-control-ui/dist/` assets with `Content-Security-Policy: default-src 'self'`) supports simulation (`web_control_simulation.launch.py`) and opt-in physical host monitoring/manual driving (`physical_mapping.launch.py with_web_gateway:=true`). Simulation and software checks never establish physical hardware commissioning readiness.
 
 Runner portability checks: `python3 -m unittest discover -s tests` from the root.
 

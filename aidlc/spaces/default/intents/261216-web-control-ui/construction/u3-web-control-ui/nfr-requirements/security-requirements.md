@@ -1,0 +1,16 @@
+# Security & Safety Requirements — `u3-web-control-ui`
+
+## Upstream Provenance
+
+Derived from `functional-spec.md`, `requirements.md` (`NFR3`, `NFR8`, `NFR9`, `C-03`, `C-06`), `contract-summary.md` (`C-UI-01`, `C-UI-02`, `C-PKG-01`), and `technology-stack.md`.
+
+## Security & Safety Controls
+
+| ID | Requirement | Verification | Traces To |
+| --- | --- | --- | --- |
+| `NFR3.1` | **100% Offline Runtime, Same-Origin URLs & Strict CSP (`default-src 'self'`)**: Zero external `http://` or `https://` URLs, zero CDN fonts/scripts, zero inline `<script>`/`<style>`/`style="..."` attributes, and zero `data:` URIs anywhere in `web-control-ui/dist/`; WebSocket and `/api/v1/*` endpoints MUST derive strictly from same-origin `location.host` (`ws:` / `wss:` matching `location.protocol`). | Automated build verification in `web-control-ui/scripts/build.mjs` + unit tests scanning every emitted file in `dist/` and verifying `buildWsUrl(location)` | `NFR3` |
+| `NFR3.2` | **XSS-Safe Rendering & Sink Prohibition**: Every server-originated string (`activeInhibitMessage`, `command_result.message`, `mapId`, `holderSessionId`, `clientSessionId`) MUST be rendered exclusively via `textContent`; ban `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval(`, `new Function`, and `javascript:` across all source files. | Automated tests injecting `<script>alert(1)</script>` and HTML entities asserting inert text rendering + `lint.mjs` static ban | `NFR3` |
+| `NFR3.3` | **Strict Inbound/Outbound Payload & Pre-Allocation Bounds**: Reject `welcome.apiVersion !== "1.0.0"`, non-finite coordinates/velocities (`NaN`/`Infinity`), inbound WebSocket frames `> 8 MiB` (`8,388,608` bytes, aligned with `C-IPC-01`), occupancy grids exceeding `width * height > 4,000,000` cells (`2000x2000`) BEFORE allocating `Int8Array`/`Uint8ClampedArray`, malformed RLE tuples (`run_length === 0`, length `% 3 !== 0`, cells outside `{-1, 0, 100}`, decoded count `!= width * height`), and outbound client frames `> 65,536` bytes (`64 KiB`, `C-UI-02`). | Negative/fuzz & pre-allocation OOM guard unit tests in `web-control-ui/test/protocol.test.js` | `NFR3` |
+| `NFR3.4` | **Client-Side Safe Defaults & Fail-Closed Lockout**: Every load, reload, and reconnect enters `Read-Only Viewing` with all mutation and drive controls disabled; disconnects cancel timers immediately; post-stop `suppressedUntilReleased` latch blocks held keys until released. | Unit tests on `AppStore` and `ManualDriveController` | `NFR3`, `NFR1` |
+| `NFR8.1` | **Clean Operator Diagnostics (No Stack Traces or Secrets)**: Surface structured host error/inhibit messages cleanly in `InhibitBanner` without exposing raw JavaScript stack traces or attempting to request/store any credentials (`robot.psk`). | Automated tests on `AppStore` error/banner handling | `NFR8`, `NFR3` |
+| `NFR9.1` | **Software Stop & Commissioning Boundary**: Label the manual stop button strictly `STOP` (`aria-label="Stop Drive"`), NEVER `EMERGENCY STOP` or `E-STOP`; automated frontend tests verify browser software behavior only and never claim physical robot hardware commissioning. | Automated DOM/markup assertion tests scanning `index.html`, `renderer.js`, and `dist/` | `NFR9` |

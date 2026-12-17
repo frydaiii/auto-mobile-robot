@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AMR Local Web Control</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#control-dock">Skip to robot controls</a>
+
+  <div class="app-shell">
+    <header class="top-header" role="banner">
+      <div class="brand-block">
+        <span class="brand-title">AMR Local Control</span>
+      </div>
+      <div class="badge-strip" role="status" aria-label="Robot status summary">
+        <span id="badge-connection" class="status-badge badge-neutral">
+          <svg class="badge-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="5"></circle>
+          </svg>
+          <span id="badge-connection-text">Connecting</span>
+        </span>
+        <span id="badge-map-state" class="status-badge badge-neutral">
+          <svg class="badge-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="2" width="12" height="12" rx="2"></rect>
+          </svg>
+          <span id="badge-map-state-text">No Map Loaded</span>
+        </span>
+        <span id="badge-mode" class="status-badge badge-neutral">
+          <svg class="badge-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <polygon points="8,2 14,13 2,13"></polygon>
+          </svg>
+          <span id="badge-mode-text">Autonomous</span>
+        </span>
+        <span id="badge-ownership" class="status-badge badge-neutral">
+          <svg class="badge-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-5 11a5 5 0 0 1 10 0H3z"></path>
+          </svg>
+          <span id="badge-ownership-text">Read-Only · No Active Controller</span>
+        </span>
+        <span id="badge-pose" class="status-badge badge-neutral">
+          <svg class="badge-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1l5 13-5-3-5 3 5-13z"></path>
+          </svg>
+          <span id="badge-pose-text">Pose Unavailable</span>
+        </span>
+      </div>
+    </header>
+
+    <div id="inhibit-banner" class="inhibit-banner is-hidden" role="status" aria-live="polite">
+      <span id="inhibit-banner-text"></span>
+    </div>
+
+    <div class="workspace-grid">
+      <main class="map-workspace" aria-label="Live 2D map workspace">
+        <canvas id="map-canvas" class="map-canvas" role="img" aria-label="Live 2D occupancy map and robot pose"></canvas>
+
+        <div id="map-overlay-loading" class="map-overlay">
+          <div class="overlay-card">
+            <h1 class="overlay-title">Connecting to Robot Host</h1>
+            <p class="overlay-body">Loading live map and telemetry snapshot from the local gateway...</p>
+          </div>
+        </div>
+
+        <div id="map-overlay-empty" class="map-overlay is-hidden">
+          <div class="overlay-card">
+            <h1 class="overlay-title">No Map Loaded</h1>
+            <p class="overlay-body">
+              No occupancy map is active yet. Start or select a saved map using
+              <code>laptop_mapping_operator</code> on the robot host.
+            </p>
+          </div>
+        </div>
+
+        <div id="map-overlay-error" class="map-overlay is-hidden" role="alert">
+          <div class="overlay-card overlay-card-error">
+            <h1 class="overlay-title">Map Stream Error</h1>
+            <p id="map-overlay-error-text" class="overlay-body">
+              Unable to load live map data from the robot host.
+            </p>
+          </div>
+        </div>
+
+        <section id="pose-hud" class="pose-hud" aria-label="Robot telemetry readout">
+          <div class="hud-row"><span>X</span><strong id="hud-x">n/a</strong></div>
+          <div class="hud-row"><span>Y</span><strong id="hud-y">n/a</strong></div>
+          <div class="hud-row"><span>Yaw</span><strong id="hud-yaw">n/a</strong></div>
+          <div class="hud-row"><span>Lin</span><strong id="hud-v">n/a</strong></div>
+          <div class="hud-row"><span>Ang</span><strong id="hud-w">n/a</strong></div>
+          <div id="hud-freshness" class="hud-freshness">Waiting for telemetry</div>
+        </section>
+
+        <div class="camera-controls" role="group" aria-label="Map camera controls">
+          <button id="btn-zoom-in" class="btn-icon" type="button" aria-label="Zoom In">+</button>
+          <button id="btn-zoom-out" class="btn-icon" type="button" aria-label="Zoom Out">-</button>
+          <button id="btn-recenter" class="btn-icon" type="button" aria-label="Re-center on Robot">Ctr</button>
+        </div>
+      </main>
+
+      <aside id="control-dock" class="control-dock" aria-label="Robot controls" tabindex="-1">
+        <div class="dock-scroll">
+          <section class="control-card" aria-labelledby="heading-ownership">
+            <h2 id="heading-ownership" class="card-title">Control Ownership</h2>
+            <p id="ownership-summary" class="card-subtitle">Read-Only Viewing</p>
+            <div class="button-row">
+              <button id="btn-take-control" class="btn btn-primary" type="button">Take Control</button>
+              <button id="btn-release-control" class="btn btn-secondary is-hidden" type="button">
+                Release Control
+              </button>
+            </div>
+          </section>
+
+          <section class="control-card" aria-labelledby="heading-session">
+            <h2 id="heading-session" class="card-title">Session &amp; Mode</h2>
+            <p id="session-summary" class="card-subtitle">Waiting for robot state</p>
+            <div class="button-stack">
+              <button id="btn-stop-mapping" class="btn btn-warning is-hidden" type="button" aria-label="Stop Mapping">
+                Stop Mapping
+              </button>
+              <button id="btn-pausing" class="btn btn-secondary is-hidden" type="button" disabled>
+                Pausing...
+              </button>
+              <button id="btn-switching" class="btn btn-secondary is-hidden" type="button" disabled>
+                Switching...
+              </button>
+              <div class="button-row">
+                <button id="btn-switch-manual" class="btn btn-primary is-hidden" type="button">
+                  Switch to Manual
+                </button>
+                <button id="btn-resume-mapping" class="btn btn-secondary is-hidden" type="button"
+                  aria-label="Resume Mapping">
+                  Resume
+                </button>
+              </div>
+              <button id="btn-switch-auto" class="btn btn-primary is-hidden" type="button">
+                Switch to Auto
+              </button>
+            </div>
+          </section>
+
+          <section class="control-card" aria-labelledby="heading-speed">
+            <h2 id="heading-speed" class="card-title">Manual Speed Preset</h2>
+            <div class="speed-group" role="group" aria-label="Manual speed preset">
+              <button id="btn-speed-slow" class="btn btn-toggle" type="button" aria-pressed="true" disabled>
+                Slow 50% (0.075 m/s)
+              </button>
+              <button id="btn-speed-normal" class="btn btn-toggle" type="button" aria-pressed="false" disabled>
+                Normal 100% (0.15 m/s)
+              </button>
+            </div>
+          </section>
+
+          <section class="control-card" aria-labelledby="heading-drive">
+            <h2 id="heading-drive" class="card-title">Manual Drive Pad</h2>
+            <p id="drive-conflict-note" class="card-subtitle" aria-live="polite">
+              Hold a direction button or W/A/S/D / Arrow keys while in Manual mode.
+            </p>
+            <div class="dpad-grid" role="group" aria-label="Manual directional drive controls">
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button id="btn-drive-forward" class="btn-dpad" type="button" data-direction="forward"
+                aria-label="Drive Forward" disabled>Fwd</button>
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button id="btn-drive-left" class="btn-dpad" type="button" data-direction="left"
+                aria-label="Turn Left" disabled>Left</button>
+              <span class="dpad-center" aria-hidden="true">Hold</span>
+              <button id="btn-drive-right" class="btn-dpad" type="button" data-direction="right"
+                aria-label="Turn Right" disabled>Right</button>
+              <span class="dpad-spacer" aria-hidden="true"></span>
+              <button id="btn-drive-reverse" class="btn-dpad" type="button" data-direction="reverse"
+                aria-label="Drive Reverse" disabled>Rev</button>
+              <span class="dpad-spacer" aria-hidden="true"></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="stop-bar">
+          <button id="btn-stop-drive" class="btn-stop" type="button" aria-label="Stop Drive" disabled>
+            STOP
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>

@@ -17,9 +17,9 @@ import rclpy
 from std_msgs.msg import Bool, String
 
 from .command_gate import CommandGate
-from .simulation_adapter import Imu, Lidar, Observation, RobotObservations, WheelFeedback
+from .simulation_adapter import Imu, Lidar, Observation, RobotObservations, WheelFeedback, finite
 from .simulation_mode_gate import (ModeDriveAdmission, MotionAuthorization, ResumeRequest,
-                                   SimulationModeGate, ZERO)
+                                   STATIONARY_RAD_S, SimulationModeGate, ZERO)
 
 
 LEASE_NS = 50_000_000
@@ -56,7 +56,7 @@ def private_path(path):
 def send_result(peer, result):
     try:
         peer.send(json.dumps(result, allow_nan=False).encode())
-    except (BlockingIOError, BrokenPipeError, ConnectionResetError):
+    except OSError:
         return
 
 
@@ -177,9 +177,15 @@ class SimulationProfile(Node):
     def __init__(self, coordinator=None):
         super().__init__('simulation_profile')
         directory = Path(self.declare_parameter('runtime_dir', '').value)
+        startup_mode = str(self.declare_parameter('startup_mode', 'manual').value)
         self._native_path = directory / 'actuator.sock'
         self.observations = RobotObservations('unbound')
-        self.gate = SimulationModeGate(self.observations)
+        self.gate = SimulationModeGate(
+            self.observations,
+            defer_startup_inhibit=(startup_mode == 'autonomous'),
+        )
+        if startup_mode == 'autonomous':
+            self.gate.init_autonomous()
         self._coordinator = coordinator
         if coordinator is not None:
             coordinator.setblocking(False)
@@ -190,7 +196,10 @@ class SimulationProfile(Node):
         self._native_started = False
         self._receiver_bound = False
         self._sequence = 0
-        self._limiter = CommandGate(**self._limits())
+        limits = self._limits()
+        self._wheel_radius = float(limits['wheel_radius'])
+        self._wheel_separation = float(limits['wheel_separation'])
+        self._limiter = CommandGate(**limits)
         self._requests = OperatorRequests(directory / 'operator.sock', os.getuid())
         self._status = self.create_publisher(String, '~/status', 1)
         self._fault_events = self.create_publisher(String, '~/fault', 16)
@@ -321,11 +330,124 @@ class SimulationProfile(Node):
         self._limiter.receive(command.linear, command.angular, monotonic_ns() / 1e9)
         return {'accepted': True}
 
+    def _flat_manual_drive_request(self, request):
+        now = monotonic_ns()
+        st = self.state()
+        if not self._receiver_bound or st['hardwareInhibited']:
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': st['faultReason'] or 'hardware inhibited',
+            }
+        if self.gate.mode != 'manual':
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': 'not in manual mode',
+            }
+        req_epoch = request.get('gateEpoch', self.gate.epoch)
+        req_gen = request.get('modeGeneration', self.gate.generation)
+        seq = request.get('seq')
+        linear = request.get('linearMps')
+        angular = request.get('angularRadps')
+        lease_ms = request.get('leaseDurationMs', 200)
+        if (
+            req_epoch != self.gate.epoch
+            or type(req_gen) is not int
+            or req_gen != self.gate.generation
+            or type(seq) is not int
+            or seq < 1
+            or seq <= self.gate._sequence
+            or type(lease_ms) is not int
+            or not (50 <= lease_ms <= 300)
+            or not finite(linear)
+            or not finite(angular)
+        ):
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': 'invalid drive parameters or stale fencing',
+            }
+        now_sec = now / 1e9
+        prev_received, prev_command = self._limiter._received, self._limiter._command
+        self._limiter.receive(float(linear), float(angular), now_sec)
+        clamped_lin, clamped_ang = self._limiter.output(now_sec)
+        command = ModeDriveAdmission(
+            gate_epoch=req_epoch,
+            mode_generation=req_gen,
+            source_mode='manual',
+            sequence=seq,
+            valid_until_ns=now + lease_ms * 1_000_000,
+            linear=clamped_lin,
+            angular=clamped_ang,
+        )
+        if not self.gate.admit(command, 'manual'):
+            self._limiter._received = prev_received
+            self._limiter._command = prev_command
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': 'drive rejected by gate',
+            }
+        return {
+            'ok': True,
+            'accepted': True,
+            'clampedLinearMps': clamped_lin,
+            'clampedAngularRadps': clamped_ang,
+            'reason': None,
+        }
+
     def state(self):
-        health = self.observations.health()
-        return {**asdict(self.gate.snapshot()), 'receiver_bound': self._receiver_bound,
-                'health': {key: value.status for key, value in health.items()},
-                'health_causes': {key: value.reason for key, value in health.items()}}
+        now = monotonic_ns()
+        snap = self.gate.snapshot()
+        health = self.observations.health(now)
+        wheel_h = health['wheel_feedback']
+        if wheel_h.status == 'fresh' and wheel_h.sample is not None:
+            wl = wheel_h.sample.payload.left_velocity
+            wr = wheel_h.sample.payload.right_velocity
+            linear_v = 0.5 * self._wheel_radius * (wl + wr)
+            angular_v = self._wheel_radius * (wr - wl) / self._wheel_separation
+            stationary = max(abs(wl), abs(wr)) <= STATIONARY_RAD_S
+        else:
+            linear_v = None
+            angular_v = None
+            stationary = False
+        unfresh = [k for k, v in health.items() if v.status != 'fresh']
+        bumper_blocked = self._limiter.require_bumpers and not self._limiter._bumpers_clear(now / 1e9)
+        hardware_inhibited = (
+            (not self._receiver_bound)
+            or (snap.fault is not None)
+            or bool(unfresh)
+            or bumper_blocked
+        )
+        if snap.fault is not None:
+            fault_reason = snap.fault.cause
+        elif not self._receiver_bound:
+            fault_reason = 'simulator receiver disconnected'
+        elif bumper_blocked:
+            fault_reason = 'bumper inhibited'
+        elif unfresh:
+            fault_reason = f'required input unavailable: {", ".join(unfresh)}'
+        else:
+            fault_reason = None
+        t_state = self.gate.transition_state
+        return {
+            **asdict(snap),
+            'ok': True,
+            'profile': 'simulation',
+            'gateEpoch': snap.gate_epoch,
+            'modeGeneration': snap.generation,
+            'transitionState': t_state,
+            'transition_state': t_state,
+            'stationary': stationary,
+            'linearVelocityMps': linear_v,
+            'angularVelocityRadps': angular_v,
+            'linear_velocity_mps': linear_v,
+            'angular_velocity_radps': angular_v,
+            'hardwareInhibited': hardware_inhibited,
+            'hardware_inhibited': hardware_inhibited,
+            'faultReason': fault_reason,
+            'fault_reason': fault_reason,
+            'receiver_bound': self._receiver_bound,
+            'health': {key: value.status for key, value in health.items()},
+            'health_causes': {key: value.reason for key, value in health.items()},
+        }
 
     def publish_status(self):
         self._status.publish(String(data=json.dumps(self.state())))
@@ -341,13 +463,31 @@ class SimulationProfile(Node):
         op = request.get('op')
         if op == 'state':
             return self.state()
+        if op == 'init_autonomous':
+            ok = self.gate.init_autonomous()
+            return {'ok': ok, 'mode': self.gate.mode, 'reason': None if ok else 'cannot initialize autonomous mode'}
         if op == 'mode':
+            if request.get('protocol') == 'c-ipc-02':
+                st = self.state()
+                if st['hardwareInhibited']:
+                    return {
+                        'ok': True, 'accepted': False,
+                        'transitionState': st['transitionState'], 'reason': st['faultReason'],
+                    }
+                accepted = self.gate.request_mode(request['mode'])
+                return {
+                    'ok': True, 'accepted': accepted,
+                    'transitionState': self.gate.transition_state,
+                    'reason': None if accepted else 'mode switch rejected',
+                }
             return {'accepted': self.gate.request_mode(request['mode'])}
         if op == 'drive':
+            if 'command' not in request:
+                return self._flat_manual_drive_request(request)
             return self._drive_request(request, 'manual')
         if op == 'stop':
             self.gate.revoke()
-            return {'accepted': True}
+            return {'ok': True, 'accepted': True, 'stopped': True, 'reason': None}
         return {'error': 'operator action unavailable on this endpoint'}
 
     def _coordinator_request(self, request):

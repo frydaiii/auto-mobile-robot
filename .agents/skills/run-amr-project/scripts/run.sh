@@ -3,8 +3,8 @@ set -e
 mode="${1:-launch}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$mode" in
-  launch|keyboard) ;;
-  *) echo 'Usage: bash run.sh [launch|keyboard] [ROS arguments...]' >&2; exit 2 ;;
+  launch|web|keyboard) ;;
+  *) echo 'Usage: bash run.sh [web|launch|keyboard] [ROS arguments...]' >&2; exit 2 ;;
 esac
 amr_repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 amr_run_workspace="${AMR_WORKSPACE:-$amr_repo_root/ros2_ws}"
@@ -14,15 +14,25 @@ if [[ ! -f "$amr_ros_setup" ]]; then
   exit 1
 fi
 source "$amr_ros_setup"
+if [[ "$mode" == web && -f "$amr_repo_root/web-control-ui/scripts/build.mjs" ]] && command -v node >/dev/null 2>&1; then
+  node "$amr_repo_root/web-control-ui/scripts/build.mjs"
+  mkdir -p "$amr_run_workspace/src/amr_bringup/web_static"
+  cp -f "$amr_repo_root/web-control-ui/dist/"{index.html,styles.css,app.js,asset-manifest.json} \
+    "$amr_run_workspace/src/amr_bringup/web_static/"
+fi
 cd -- "$amr_run_workspace"
-if [[ "$mode" == launch ]]; then
+if [[ "$mode" == launch || "$mode" == web ]]; then
   colcon build --symlink-install
 elif [[ ! -f install/setup.bash ]]; then
-  echo "Workspace setup missing. Run run.sh launch first to build $amr_run_workspace." >&2
+  echo "Workspace setup missing. Run run.sh launch or run.sh web first to build $amr_run_workspace." >&2
   exit 1
 fi
 source install/setup.bash
-if [[ "$mode" == launch ]]; then
+if [[ "$mode" == web ]]; then
+  export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+  export ROS_AUTOMATIC_DISCOVERY_RANGE="${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}"
+  exec ros2 launch amr_bringup web_control_simulation.launch.py "$@"
+elif [[ "$mode" == launch ]]; then
   # WSL RViz needs X11; allow an explicit platform override.
   export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
   exec ros2 launch amr_bringup mapping.launch.py "$@"

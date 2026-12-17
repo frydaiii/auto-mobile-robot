@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(amr_simulation_host_tests LANGUAGES CXX)
+enable_testing()
+add_executable(u4_amr_simulation test_profile_core.cpp)
+target_compile_features(u4_amr_simulation PRIVATE cxx_std_17)
+target_include_directories(u4_amr_simulation PRIVATE ../include)
+add_test(NAME u4_amr_simulation COMMAND u4_amr_simulation)

@@ -1,0 +1,38 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u1-robot-runtime-bridges",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR5.1",
+    "NFR7.1",
+    "NFR4.1",
+    "NFR4.2",
+    "NFR6.2",
+    "NFR6.1",
+    "NFR9.1",
+    "NFR8.1"
+  ],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "Physical C3 UDP local host process timing & monitoring KPI (monitoring-design.md)" },
+    { "id": "NFR1.2", "status": "OK", "target": "Local Unix socket IPC inside 0700 runtime_dir (infrastructure-specification.md)" },
+    { "id": "NFR2.1", "status": "OK", "target": "Localhost ROS 2 DDS + laptop_status.sock KPI (monitoring-design.md)" },
+    { "id": "NFR2.2", "status": "OK", "target": "laptop_map.sock buffered Unix stream resource sizing (infrastructure-specification.md)" },
+    { "id": "NFR3.1", "status": "OK", "target": "0700 runtime_dir + SO_PEERCRED UID + flock lockfiles (infrastructure-specification.md)" },
+    { "id": "NFR3.2", "status": "OK", "target": "Private Wi-Fi SO_BINDTODEVICE + 0600 robot.psk + LOCALHOST DDS (infrastructure-specification.md)" },
+    { "id": "NFR3.3", "status": "OK", "target": "IPC boundary alerts & input validation guards (monitoring-design.md)" },
+    { "id": "NFR5.1", "status": "OK", "target": "Zero-cloud native Ubuntu 26.04 LTS + offline relocatable tarball (infrastructure-specification.md)" },
+    { "id": "NFR7.1", "status": "OK", "target": "Zero paid cloud/third-party infrastructure ($0 local laptop runtime)" },
+    { "id": "NFR4.1", "status": "OK", "target": "Per-socket 4-peer cap and 1.0 s deadline configuration (infrastructure-specification.md)" },
+    { "id": "NFR4.2", "status": "OK", "target": "< 5% CPU overhead and <= 8 MiB buffer sizing (infrastructure-specification.md)" },
+    { "id": "NFR6.2", "status": "OK", "target": "Zero-crash IPC SLO and socket cleanup on shutdown (monitoring-design.md)" },
+    { "id": "NFR6.1", "status": "OK", "target": "GitHub Actions lint + quick >= 90% branch coverage gate (cicd-pipeline.md)" },
+    { "id": "NFR9.1", "status": "OK", "target": "Separate local/CI simulation vs operator-controlled physical commissioning (cicd-pipeline.md)" },
+    { "id": "NFR8.1", "status": "OK", "target": "Rotating physical.log structured JSON events and inhibit alerts (monitoring-design.md)" }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u3-web-control-ui",
+  "upstream_ids": [
+    "NFR2.2",
+    "NFR2.3",
+    "NFR2.1",
+    "NFR1.1",
+    "NFR1.2",
+    "NFR4.1",
+    "NFR4.2",
+    "NFR5.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR8.1",
+    "NFR9.1",
+    "NFR3.3",
+    "NFR3.4"
+  ],
+  "coverage": [
+    { "id": "NFR2.2", "status": "OK", "target": "cicd-pipeline.md", "notes": "Automated 400x400 RLE decode/raster timing test runs in scripts/test.mjs." },
+    { "id": "NFR2.3", "status": "OK", "target": "cicd-pipeline.md", "notes": "Verified via headless renderer/drive unit suite in scripts/test.mjs." },
+    { "id": "NFR2.1", "status": "OK", "target": "monitoring-design.md", "notes": "Header badges, HUD, and 250 ms freshness monitor verify >=5 Hz pose updates." },
+    { "id": "NFR1.1", "status": "OK", "target": "cicd-pipeline.md", "notes": "100 ms + t=0 hold heartbeat verified in scripts/test.mjs." },
+    { "id": "NFR1.2", "status": "OK", "target": "cicd-pipeline.md", "notes": "Synchronous <=50 ms stop paths verified in scripts/test.mjs." },
+    { "id": "NFR4.1", "status": "OK", "target": "cicd-pipeline.md", "notes": "800 ms session_heartbeat timer verified in scripts/test.mjs." },
+    { "id": "NFR4.2", "status": "OK", "target": "monitoring-design.md", "notes": "Single WebSocket per tab with zero background HTTP polling." },
+    { "id": "NFR5.1", "status": "OK", "target": "infrastructure-specification.md", "notes": "Offline dist/ bundle (<=150 KiB cap) + C-PKG-01 asset-manifest.json." },
+    { "id": "NFR3.1", "status": "OK", "target": "cicd-pipeline.md", "notes": "Zero external URLs/inline code/data URIs enforced in build.mjs and lint.mjs." },
+    { "id": "NFR3.2", "status": "OK", "target": "cicd-pipeline.md", "notes": "Static XSS sink bans and textContent escaping tests in lint.mjs and test.mjs." },
+    { "id": "NFR8.1", "status": "OK", "target": "monitoring-design.md", "notes": "Prioritized plain-language InhibitBanner with zero stack trace or secret exposure." },
+    { "id": "NFR9.1", "status": "OK", "target": "cicd-pipeline.md", "notes": "Static ban on EMERGENCY STOP / E-STOP and software-only CI verification scope." },
+    { "id": "NFR3.3", "status": "OK", "target": "cicd-pipeline.md", "notes": "8 MiB raw, 4M cell pre-allocation, RLE, and 64 KiB outbound guards tested in test.mjs." },
+    { "id": "NFR3.4", "status": "OK", "target": "cicd-pipeline.md", "notes": "Read-Only default and suppressedDirections safety latch tested in test.mjs." }
+  ]
+}

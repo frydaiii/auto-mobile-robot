@@ -1,0 +1,36 @@
+{
+  "stage": "nfr-design",
+  "unit": "u3-web-control-ui",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR4.1",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR2.3",
+    "NFR4.2",
+    "NFR5.1",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR3.4",
+    "NFR8.1",
+    "NFR9.1"
+  ],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "performance-design.md", "notes": "Immediate t=0 drive_hold + 100 ms interval in ManualDriveController." },
+    { "id": "NFR1.2", "status": "OK", "target": "performance-design.md", "notes": "Synchronous <=50 ms drive_stop dispatch on all release/blur/visibility/pagehide/beforeunload/STOP/Spacebar triggers." },
+    { "id": "NFR4.1", "status": "OK", "target": "performance-design.md", "notes": "800 ms session_heartbeat timer active only while Controlling and connected." },
+    { "id": "NFR2.1", "status": "OK", "target": "performance-design.md", "notes": "Fast per-frame viewport blit + coalesced requestAnimationFrame supporting >=5 Hz pose updates." },
+    { "id": "NFR2.2", "status": "OK", "target": "performance-design.md", "notes": "Single-pass RLE decode into cached offscreen RGBA surface per mapRevision with automated 400x400 <=16 ms test." },
+    { "id": "NFR2.3", "status": "OK", "target": "performance-design.md", "notes": "Zero per-cell loops on input/pan/pose ticks keeping handlers <=50 ms." },
+    { "id": "NFR4.2", "status": "OK", "target": "performance-design.md", "notes": "Single WebSocket per tab with zero background HTTP polling across 5+ concurrent tabs." },
+    { "id": "NFR5.1", "status": "OK", "target": "logical-components.md", "notes": "Zero-dependency offline bundle (<50 KiB target, <=150 KiB cap) emitted with C-PKG-01 asset-manifest.json." },
+    { "id": "NFR3.1", "status": "OK", "target": "security-design.md", "notes": "CSS-class-only styling, zero external URLs/inline code/data URIs, and same-origin buildWsUrl(location)." },
+    { "id": "NFR3.2", "status": "OK", "target": "security-design.md", "notes": "textContent-only dynamic rendering and automated lint.mjs sink bans." },
+    { "id": "NFR3.3", "status": "OK", "target": "security-design.md", "notes": "8 MiB inbound raw cap, <=4,000,000 cell pre-allocation OOM guard, RLE validation, and <=64 KiB outbound frame cap." },
+    { "id": "NFR3.4", "status": "OK", "target": "security-design.md", "notes": "Read-Only Viewing default on init/reconnect and suppressedDirections post-stop safety latch." },
+    { "id": "NFR8.1", "status": "OK", "target": "security-design.md", "notes": "Structured plain-language diagnostics without stack traces or secret exposure." },
+    { "id": "NFR9.1", "status": "OK", "target": "security-design.md", "notes": "STOP != EMERGENCY STOP static lint check and software-only test scope." }
+  ]
+}

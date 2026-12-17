@@ -41,6 +41,7 @@ def launch_setup(context):
     simulation = Path(get_package_share_directory('amr_simulation'))
     sim = Path(get_package_share_directory('ros_gz_sim'))
     headless = LaunchConfiguration('gui').perform(context) == 'false'
+    startup_mode = context.launch_configurations.get('startup_mode', 'manual')
     args = f'-r {"-s --headless-rendering " if headless else ""}{simulation / "worlds/indoor.sdf"}'
     limits = {key: float(hardware['robot'][key]) for key in (
         'wheel_radius', 'wheel_separation', 'max_wheel_rpm')}
@@ -61,7 +62,7 @@ def launch_setup(context):
                          {'use_sim_time': True}], output='screen'),
         Node(package='amr_bringup', executable='simulation_profile',
              parameters=[hardware['command_gate']['ros__parameters'], limits,
-                         {'runtime_dir': str(runtime)}], output='screen'),
+                         {'runtime_dir': str(runtime), 'startup_mode': startup_mode}], output='screen'),
     ]
 
 
@@ -71,5 +72,6 @@ def generate_launch_description():
         DeclareLaunchArgument('runtime_dir'),
         DeclareLaunchArgument('gui', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('hardware_config', default_value=str(config)),
+        DeclareLaunchArgument('startup_mode', default_value='manual', choices=['manual', 'autonomous']),
         OpaqueFunction(function=launch_setup),
     ])

@@ -70,7 +70,14 @@ class GateState:
 
 
 class SimulationModeGate:
-    def __init__(self, observations: RobotObservations, clock=monotonic_ns, epoch=None):
+    def __init__(
+        self,
+        observations: RobotObservations,
+        clock=monotonic_ns,
+        epoch=None,
+        *,
+        defer_startup_inhibit: bool = False,
+    ):
         self.observations = observations
         self._clock = clock
         self.epoch = uuid4().hex if epoch is None else epoch
@@ -86,6 +93,48 @@ class SimulationModeGate:
         self._input_problem = None
         self._switch = None
         self._results = OrderedDict()
+        self._defer_startup_inhibit = defer_startup_inhibit
+        self._ever_ready = not defer_startup_inhibit
+
+    @property
+    def transition_state(self) -> str:
+        if self._state == 'transitioning':
+            return 'transitioning'
+        if self._state in ('switch_failed', 'inhibited'):
+            return 'faulted'
+        return 'idle'
+
+    def _is_benign_startup_fault(self) -> bool:
+        return (
+            self._fault is not None
+            and self._fault.fault_id == 0
+            and self._fault.revision == 0
+            and self._fault.cause == 'gate restart'
+        )
+
+    def init_autonomous(self) -> bool:
+        """Clears only benign initial gate-restart latch and enters stationary autonomous mode."""
+        now = self._clock()
+        self.advance(now)
+        if self._state == 'inhibited' or (self._fault is not None and not self._is_benign_startup_fault()):
+            return False
+        if self._switch is not None:
+            return False
+        wheel_h = self.observations.health(now)['wheel_feedback']
+        if wheel_h.status == 'fresh' and wheel_h.sample is not None:
+            if max(abs(wheel_h.sample.payload.left_velocity),
+                   abs(wheel_h.sample.payload.right_velocity)) > STATIONARY_RAD_S:
+                return False
+        self.stop()
+        self._authorization = None
+        self._fault = None
+        self._pending = None
+        if self.mode != 'autonomous':
+            self.mode = 'autonomous'
+            self.generation += 1
+            self._sequence = -1
+        self._state = 'stopped'
+        return True
 
     def snapshot(self):
         self.advance()
@@ -221,6 +270,10 @@ class SimulationModeGate:
                 self.stop()
 
     def _check_inputs(self, now):
+        if self._defer_startup_inhibit:
+            self._ever_ready = self._ever_ready or self.observations.required_fresh(now)
+            if not self._ever_ready:
+                return
         invalid = ', '.join(name + ' ' + health.status
                             for name, health in self.observations.health(now).items()
                             if health.status != 'fresh')

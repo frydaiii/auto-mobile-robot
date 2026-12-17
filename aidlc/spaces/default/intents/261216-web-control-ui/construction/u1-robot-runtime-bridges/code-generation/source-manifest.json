@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "stage": "code-generation",
+  "unit": "u1-robot-runtime-bridges",
+  "writes": [
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_models.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_backend.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_mode_gate.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u1_runtime_bridges.py" }
+  ]
+}

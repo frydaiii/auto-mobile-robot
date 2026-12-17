@@ -25,6 +25,11 @@ the rebuilt workspace before starting ROS and stops if the build fails.
 On native Ubuntu, from the repository root:
 
 ```bash
+# Primary unified simulation + offline Web Control UI (prints local + LAN URLs on port 8080):
+bash .agents/skills/run-amr-project/scripts/run.sh web
+# Optional headless web-control simulation:
+bash .agents/skills/run-amr-project/scripts/run.sh web gui:=false rviz:=false
+# Legacy RViz + keyboard simulation launch:
 bash .agents/skills/run-amr-project/scripts/run.sh launch
 ```
 

@@ -1,0 +1,491 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-robot-runtime-bridges",
+  "upstream_ids": [
+    "AC1.2.1",
+    "AC1.2.2",
+    "AC1.2.3",
+    "AC1.3.1",
+    "AC1.3.2",
+    "AC1.3.3",
+    "AC2.1.1",
+    "AC2.1.2",
+    "AC2.1.3",
+    "AC2.1.4",
+    "AC2.2.1",
+    "AC2.2.2",
+    "AC2.2.3",
+    "AC2.3.1",
+    "AC2.3.2",
+    "AC2.3.3",
+    "AC4.1.1",
+    "AC4.1.2",
+    "AC4.1.3",
+    "AC4.1.4",
+    "AC4.2.1",
+    "AC4.2.2",
+    "AC4.2.3",
+    "AC4.2.4",
+    "AC5.1.1",
+    "AC5.1.2",
+    "AC5.1.3",
+    "AC5.1.4",
+    "AC5.1.5",
+    "UX0.0.1",
+    "UX0.0.2",
+    "UX0.0.3",
+    "UX2.1.1",
+    "UX2.2.1",
+    "UX2.3.1",
+    "UX4.1.1",
+    "UX4.2.1",
+    "UX5.1.1",
+    "NFR1.1",
+    "NFR1.2",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR5.1",
+    "NFR7.1",
+    "NFR4.1",
+    "NFR4.2",
+    "NFR6.1",
+    "NFR6.2",
+    "NFR9.1",
+    "NFR8.1",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR1.6",
+    "BR1.7",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR3.4",
+    "BR3.5",
+    "BR3.6"
+  ],
+  "coverage": [
+    {
+      "id": "AC1.2.1",
+      "status": "N/A",
+      "reason": "Unified simulation launch orchestration belongs to u4-launch-and-packaging.",
+      "target": "u4-launch-and-packaging"
+    },
+    {
+      "id": "AC1.2.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py",
+      "notes": "startup_mode='autonomous' and stationary init_autonomous tested in ros2_ws/src/amr_bringup/test/test_u1_runtime_bridges.py."
+    },
+    {
+      "id": "AC1.2.3",
+      "status": "N/A",
+      "reason": "Unified startup URL/port orchestration on US1.2 belongs to u4-launch-and-packaging.",
+      "target": "u4-launch-and-packaging"
+    },
+    {
+      "id": "AC1.3.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "Exposes local owner-only physical_operator.sock alongside laptop mapping sockets."
+    },
+    {
+      "id": "AC1.3.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Isolates robot.psk and C3 UDP signing strictly inside PhysicalRobotAdapter."
+    },
+    {
+      "id": "AC1.3.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Supervised manual mode and C3 hardware inhibit enforcement verified against u3_robot_fixture."
+    },
+    {
+      "id": "AC2.1.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Tracks immutable session_origin ('selected') and phase for Known Map classification."
+    },
+    {
+      "id": "AC2.1.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Tracks session_origin ('created') and active running/recovering phases for Discovering Map classification."
+    },
+    {
+      "id": "AC2.1.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Returns mapId='none', sessionOrigin='none', and hasMap=false cleanly when no map is loaded."
+    },
+    {
+      "id": "AC2.1.4",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Keeps sessionOrigin immutable ('created' vs 'selected') and updates phase/mapRevision/mapMonotonicNs across transitions."
+    },
+    {
+      "id": "AC2.2.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Streams occupancy grids with resolution, dimensions, and origin {x, y, yaw} over laptop_map.sock."
+    },
+    {
+      "id": "AC2.2.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_backend.py",
+      "notes": "Increments map_revision and updates map_updated_ns whenever occupancy data changes."
+    },
+    {
+      "id": "AC2.2.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "StreamedMapServer caches zlib-compressed snapshots and returns unchanged short-circuits by knownRevision."
+    },
+    {
+      "id": "AC2.3.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Provides continuous >=5 Hz non-mutating live robot pose (x, y, yaw) during active, paused, and manual operation."
+    },
+    {
+      "id": "AC2.3.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Records source-event monotonic poseMonotonicNs with 500 ms TTL."
+    },
+    {
+      "id": "AC2.3.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Reports pose=None and poseValid=False whenever localization is missing or stale."
+    },
+    {
+      "id": "AC4.1.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Exposes active running/recovering phase so Stop Mapping can pause cleanly."
+    },
+    {
+      "id": "AC4.1.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Supports C-IPC-01 op='pause' with idempotent handling across mapping phases."
+    },
+    {
+      "id": "AC4.1.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Exposes can_resume and preserves C7 1.1 fault-recovery resume semantics."
+    },
+    {
+      "id": "AC4.1.4",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Preserves saved map cells and session_origin without mutation while paused or in manual mode."
+    },
+    {
+      "id": "AC4.2.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_mode_gate.py",
+      "notes": "Supports supervised autonomous/manual switching via C-IPC-02 mode op in simulation and physical runtimes."
+    },
+    {
+      "id": "AC4.2.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Requires stationary wheel feedback confirmation before completing autonomous/manual transitions."
+    },
+    {
+      "id": "AC4.2.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py",
+      "notes": "Reports stationary, velocity, transitionState, and faultReason for non-stationary/inhibited switch rejections."
+    },
+    {
+      "id": "AC4.2.4",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "Exposes hardwareInhibited and faultReason accurately across simulation and physical runtimes."
+    },
+    {
+      "id": "AC5.1.1",
+      "status": "N/A",
+      "reason": "Browser keyboard and touch D-pad controls belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "AC5.1.2",
+      "status": "N/A",
+      "reason": "Simultaneous opposing-direction browser hold conflict cancellation belongs to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "AC5.1.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py",
+      "notes": "Applies CommandGate velocity clamping and fencing on every C-IPC-02 manual drive command."
+    },
+    {
+      "id": "AC5.1.4",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Issues immediate C3 STOP on drive(0, 0), stop op, or <=180 ms local lease expiry."
+    },
+    {
+      "id": "AC5.1.5",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Rejects manual drive whenever mode != manual, hardware inhibited, or fencing mismatches."
+    },
+    {
+      "id": "UX0.0.1",
+      "status": "N/A",
+      "reason": "UI visual design tokens and dark theme belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX0.0.2",
+      "status": "N/A",
+      "reason": "Responsive desktop/mobile layout belongs to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX0.0.3",
+      "status": "N/A",
+      "reason": "UI accessibility and contrast rules belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX2.1.1",
+      "status": "N/A",
+      "reason": "Map status badge presentation belongs to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX2.2.1",
+      "status": "N/A",
+      "reason": "Canvas occupancy rendering and pan/zoom UX belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX2.3.1",
+      "status": "N/A",
+      "reason": "Robot chevron marker and pose HUD UX belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX4.1.1",
+      "status": "N/A",
+      "reason": "Stop Mapping / Switch to Manual / Resume UI controls belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX4.2.1",
+      "status": "N/A",
+      "reason": "Switch to Auto UI feedback belongs to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "UX5.1.1",
+      "status": "N/A",
+      "reason": "Manual D-pad, keyboard bindings, and STOP button UX belong to u3-web-control-ui.",
+      "target": "u3-web-control-ui"
+    },
+    {
+      "id": "NFR1.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "MANUAL_LOCAL_LEASE_NS = 180 ms enforces deterministic local C3 STOP alongside 250 ms wire DRIVE."
+    },
+    {
+      "id": "NFR1.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py",
+      "notes": "Simulation C-IPC-02 drive enforces CommandGate clamping and 300 ms lease ceiling."
+    },
+    {
+      "id": "NFR2.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Passive pose refreshes at >=5 Hz with 500 ms TTL without mutating occupancy cells."
+    },
+    {
+      "id": "NFR2.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "StreamedMapServer caches zlib level-1 encoded snapshots keyed by (mapId, mapRevision)."
+    },
+    {
+      "id": "NFR3.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "All AF_UNIX sockets use 0700 owner-only directories and SO_PEERCRED UID verification."
+    },
+    {
+      "id": "NFR3.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "robot.psk and C3 UDP frames never cross physical_operator.sock or structured logs."
+    },
+    {
+      "id": "NFR3.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Rejects NaN/Inf, out-of-range leases, stale seq/epoch/generation, and oversized >4 KiB requests."
+    },
+    {
+      "id": "NFR5.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "100% local stdlib/ROS runtime with zero external network dependencies."
+    },
+    {
+      "id": "NFR7.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "Uses Python standard library and existing amr_bringup dependencies only."
+    },
+    {
+      "id": "NFR4.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "StreamedMapServer bounds peer count (4), frame size (<=8 MiB), and per-peer deadline (1.0 s)."
+    },
+    {
+      "id": "NFR4.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Non-blocking buffered I/O prevents slow peers from stalling the control/mapping loop."
+    },
+    {
+      "id": "NFR6.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/test/test_u1_runtime_bridges.py",
+      "notes": "All 216 amr_bringup tests pass with 92.70% branch coverage via scripts/amr_release_checks.sh quick."
+    },
+    {
+      "id": "NFR6.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "EMSGSIZE-safe send_result, explicit stationary clear_inhibit, and clean socket/lock teardown."
+    },
+    {
+      "id": "NFR9.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/test/test_u1_runtime_bridges.py",
+      "notes": "Native C++ u3_robot_fixture loopback tests validate software protocol without claiming hardware commissioning."
+    },
+    {
+      "id": "NFR8.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Emits secret-free structured adapter.event() logs and accurate faultReason/inhibit telemetry."
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Dual C7 1.1 and C-IPC-01 request dispatch on laptop_status.sock and laptop_operator.sock."
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "0700 owner-only runtime_dir and SO_PEERCRED UID verification on laptop_status, laptop_operator, and laptop_map sockets."
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Immutable session_origin ('none'/'created'/'selected') preserved across checkpoints."
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Safe hasMap=false visualization snapshot and EMSGSIZE-safe send_result()."
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_models.py",
+      "notes": "OccupancyGrid.origin_yaw extracted from ROS quaternion and preserved across serialization."
+    },
+    {
+      "id": "BR1.6",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_node.py",
+      "notes": "Passive live pose observation with 500 ms TTL and strict unlocalized poseValid=False precedence."
+    },
+    {
+      "id": "BR1.7",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/laptop_mapping_session.py",
+      "notes": "Idempotent all-phase pause with preserved C7 1.1 fault-recovery resume semantics."
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_mode_gate.py",
+      "notes": "startup_mode='autonomous' defer_startup_inhibit grace and stationary init_autonomous."
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py",
+      "notes": "Normalized C-IPC-02 state velocity, stationary, hardwareInhibited, and faultReason truth table."
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/simulation_profile_node.py",
+      "notes": "Dual legacy/C-IPC-02 mode, flat CommandGate-clamped fenced drive, and normalized stop."
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "Owner-only 0700 SO_PEERCRED physical_operator.sock bound and torn down by PhysicalRuntime."
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_mapping_node.py",
+      "notes": "C-IPC-02 physical operator bridge isolating robot.psk and raw C3 protocol details."
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Supervised manual mode transitions requiring fresh stationary wheel feedback and continuous _check_inputs() supervision."
+    },
+    {
+      "id": "BR3.4",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Explicit stationary clear_inhibit() recovery without silent auto-clearing and blocking on controller faults."
+    },
+    {
+      "id": "BR3.5",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "CommandGate(require_bumpers=False) clamping, 250 ms wire DRIVE, <=180 ms local lease expiry C3 STOP, and drive(0, 0) STOP."
+    },
+    {
+      "id": "BR3.6",
+      "status": "OK",
+      "target": "ros2_ws/src/amr_bringup/amr_bringup/physical_robot_adapter.py",
+      "notes": "Fresh monotonic authorization_id on next manual press and secret-free structured adapter.event() audit logs."
+    }
+  ]
+}

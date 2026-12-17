@@ -37,7 +37,11 @@ def launch_setup(context):
     )
     rviz = context.launch_configurations.get('rviz', 'false').lower() == 'true'
     gui = context.launch_configurations.get('gui', 'false').lower()
+    with_web_gateway = context.launch_configurations.get('with_web_gateway', 'false').lower() == 'true'
+    web_host = context.launch_configurations.get('web_host', '0.0.0.0')
+    web_port = context.launch_configurations.get('web_port', '8080')
     bringup_share = Path(get_package_share_directory('amr_bringup'))
+    web_static_dir = context.launch_configurations.get('web_static_dir', str(bringup_share / 'web_static'))
     actions = [
         Node(
             package='amr_bringup',
@@ -99,12 +103,31 @@ def launch_setup(context):
                 output='screen',
             )
         )
+    if with_web_gateway:
+        actions.append(
+            Node(
+                package='amr_bringup',
+                executable='amr_web_gateway',
+                name='amr_web_gateway',
+                arguments=[
+                    '--host', web_host,
+                    '--port', web_port,
+                    '--profile', profile_id,
+                    '--runtime-dir', str(runtime),
+                    '--static-dir', web_static_dir,
+                    '--startup-mode', 'autonomous',
+                ],
+                additional_env={'ROS_AUTOMATIC_DISCOVERY_RANGE': 'LOCALHOST'},
+                output='screen',
+            )
+        )
     return actions
 
 
 def generate_launch_description() -> LaunchDescription:
     default_config = str(Path(__file__).resolve().parents[1] / 'config' / 'laptop_mapping.yaml')
     default_nav2_params = str(Path(__file__).resolve().parents[1] / 'config' / 'nav2_planner.yaml')
+    default_web_static = str(Path(__file__).resolve().parents[1] / 'web_static')
     return LaunchDescription([
         DeclareLaunchArgument('runtime_dir', description='Owner-only runtime IPC directory'),
         DeclareLaunchArgument('map_root', description='Owner-only durable map store directory'),
@@ -116,5 +139,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument('with_slam', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('with_nav2_planner', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('with_web_gateway', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('web_host', default_value='0.0.0.0'),
+        DeclareLaunchArgument('web_port', default_value='8080'),
+        DeclareLaunchArgument('web_static_dir', default_value=default_web_static),
         OpaqueFunction(function=launch_setup),
     ])

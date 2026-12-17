@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = "release-evidence.json"
 RELEASE_INPUT_PATHS = (
     ".github/workflows/amr-release.yml", "scripts", "tests", "docs/release-packaging.md", "README.md",
-    "firmware/esp32_robot_controller", "ros2_ws/src", "ros2_ws/.coveragerc",
+    "firmware/esp32_robot_controller", "ros2_ws/src", "ros2_ws/.coveragerc", "web-control-ui",
 )
 
 
@@ -75,9 +75,49 @@ assert Path(laptop_mapping_node.__file__).resolve().is_relative_to(Path(sys.argv
 laptop_mapping_node.load_laptop_mapping_config()
 " "$prefix"
 ros2 launch amr_bringup mapping.launch.py --show-args
+ros2 launch amr_bringup web_control_simulation.launch.py --show-args
 ros2 launch amr_bringup laptop_mapping.launch.py --show-args
 ros2 launch amr_bringup simulation_profiles.launch.py --show-args
 ros2 launch amr_bringup physical_mapping.launch.py --show-args
+python3 -c "
+import json, os, socket, subprocess, tempfile, time, urllib.request
+from pathlib import Path
+
+prefix = Path(os.sys.argv[1])
+static_dir = prefix / 'share/amr_bringup/web_static'
+assert (static_dir / 'index.html').is_file()
+assert (static_dir / 'asset-manifest.json').is_file()
+with socket.socket() as probe:
+    probe.bind(('127.0.0.1', 0))
+    port = probe.getsockname()[1]
+with tempfile.TemporaryDirectory() as rt:
+    os.chmod(rt, 0o700)
+    proc = subprocess.Popen(
+        [str(prefix / 'lib/amr_bringup/amr_web_gateway'),
+         '--host', '127.0.0.1', '--port', str(port), '--profile', 'simulation',
+         '--runtime-dir', rt, '--static-dir', str(static_dir)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        deadline = time.monotonic() + 5.0
+        while True:
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=1.0) as r:
+                    assert r.status == 200
+                    assert r.headers.get('Content-Security-Policy') == \"default-src 'self'\"
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/health', timeout=1.0) as r:
+                    assert r.status == 200
+                    data = json.loads(r.read().decode())
+                    assert data['apiVersion'] == '1.0.0' and data['staticAssetsReady'] is True
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+" "$prefix"
 ''',
         "amr-smoke", str(extraction / "ros"),
     ], cwd=extraction, env=environment, timeout=90, check=True)

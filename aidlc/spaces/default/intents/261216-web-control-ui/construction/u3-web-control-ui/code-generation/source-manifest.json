@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "stage": "code-generation",
+  "unit": "u3-web-control-ui",
+  "writes": [
+    { "path": "web-control-ui/package.json" },
+    { "path": "web-control-ui/scripts/build.mjs" },
+    { "path": "web-control-ui/scripts/lint.mjs" },
+    { "path": "web-control-ui/scripts/test.mjs" },
+    { "path": "web-control-ui/src/protocol.js" },
+    { "path": "web-control-ui/src/store.js" },
+    { "path": "web-control-ui/src/camera.js" },
+    { "path": "web-control-ui/src/drive_controller.js" },
+    { "path": "web-control-ui/src/renderer.js" },
+    { "path": "web-control-ui/src/app.js" },
+    { "path": "web-control-ui/src/index.html" },
+    { "path": "web-control-ui/src/styles.css" },
+    { "path": "web-control-ui/dist/index.html" },
+    { "path": "web-control-ui/dist/styles.css" },
+    { "path": "web-control-ui/dist/app.js" },
+    { "path": "web-control-ui/dist/asset-manifest.json" },
+    { "path": "web-control-ui/test/protocol.test.js" },
+    { "path": "web-control-ui/test/store.test.js" },
+    { "path": "web-control-ui/test/camera.test.js" },
+    { "path": "web-control-ui/test/drive_controller.test.js" },
+    { "path": "web-control-ui/test/app_renderer.test.js" }
+  ]
+}

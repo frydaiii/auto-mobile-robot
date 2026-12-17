@@ -17,6 +17,8 @@
 #include <gz/sim/components/ContactSensorData.hh>
 #include <gz/transport/Node.hh>
 
+#include "amr_simulation/profile_core.hpp"
+
 namespace amr_simulation
 {
 class BumperState : public gz::sim::System,
@@ -30,11 +32,7 @@ public:
                  gz::sim::EventManager &) override
   {
     model = gz::sim::Model(entity);
-    const double rate = sdf->Get<double>("rate", 50.0).first;
-    if (!std::isfinite(rate) || rate <= 0)
-      throw std::invalid_argument("Bumper publish rate must be positive and finite");
-    period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-        std::chrono::duration<double>(1.0 / rate));
+    period = ValidateBumperPeriod(sdf->Get<double>("rate", 50.0).first);
     for (size_t i = 0; i < sides.size(); ++i)
       publishers[i] = transport.Advertise<gz::msgs::Contacts>("/sim/bumper/" + sides[i]);
   }

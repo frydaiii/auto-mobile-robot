@@ -35,6 +35,8 @@
 #include <gz/sim/components/JointVelocityCmd.hh>
 #include <gz/transport/Node.hh>
 
+#include "amr_simulation/profile_core.hpp"
+
 namespace amr_simulation
 {
 namespace
@@ -56,15 +58,7 @@ Integer Now()
 
 std::string SocketPath(const std::shared_ptr<const sdf::Element> &config)
 {
-  const auto path = config->Get<std::string>("socket", "").first;
-  const auto slash = path.find_last_of('/');
-  struct stat info{};
-  if (path.empty() || path.front() != '/' || path.size() >= sizeof(sockaddr_un::sun_path) ||
-      slash == std::string::npos ||
-      lstat(path.substr(0, slash).c_str(), &info) != 0 ||
-      !S_ISDIR(info.st_mode) || info.st_uid != getuid() || (info.st_mode & 077))
-    throw std::invalid_argument("Mode profile actuator socket requires an owner-only directory");
-  return path;
+  return ValidateOwnerOnlySocketPath(config->Get<std::string>("socket", "").first);
 }
 }  // namespace
 
@@ -92,9 +86,7 @@ public:
     wheelRadius = sdf->Get<double>("wheel_radius", 0.0325).first;
     wheelSeparation = sdf->Get<double>("wheel_separation", 0.22).first;
     maxWheel = sdf->Get<double>("max_wheel_rpm", 60.0).first * 0.10471975511965977;
-    if (!(std::isfinite(wheelRadius) && wheelRadius > 0 && std::isfinite(wheelSeparation) &&
-          wheelSeparation > 0 && std::isfinite(maxWheel) && maxWheel > 0))
-      throw std::invalid_argument("Invalid mode profile wheel configuration");
+    ValidateWheelConfig(wheelRadius, wheelSeparation, maxWheel);
     odometry.SetWheelParams(wheelSeparation, wheelRadius, wheelRadius);
     socketPath = SocketPath(sdf);
     sourceEpoch = std::to_string(Now());
@@ -219,11 +211,8 @@ private:
 
   void Handle(const std::string &packet, Integer now)
   {
-    std::istringstream input(packet);
-    std::string action, epoch, extra;
-    if (!(input >> action >> epoch))
-      return;
-    if (action == "bind" && gateEpoch.empty() && !(input >> extra) && epoch.size() <= 64)
+    std::string epoch;
+    if (gateEpoch.empty() && ParseBindPacket(packet, epoch))
     {
       // Once revoked, a prior instance can never regain the receiver in this world.
       if (retiredEpochs.size() >= 256 || !retiredEpochs.insert(epoch).second)
@@ -237,21 +226,20 @@ private:
         Send(lastApplied);
       return;
     }
-    Integer sequence, expires;
-    double linear, angular;
-    if (action != "lease" || gateEpoch.empty() || epoch != gateEpoch ||
-        !(input >> sequence >> expires >> linear >> angular) || (input >> extra) ||
-        sequence <= leaseSequence || expires <= now || expires - now > leaseLimit ||
-        !std::isfinite(linear) || !std::isfinite(angular) ||
-        std::abs(linear) > wheelRadius * maxWheel ||
-        std::abs(angular) > 2 * wheelRadius * maxWheel / wheelSeparation)
+    std::istringstream probe(packet);
+    std::string action, token;
+    if (!(probe >> action >> token))
+      return;
+    LeaseCommand cmd{};
+    if (!ParseLeasePacket(packet, gateEpoch, leaseSequence, now, leaseLimit, wheelRadius,
+                          wheelSeparation, maxWheel, cmd))
     {
       Send("rejected lease");
       return;
     }
-    leaseSequence = sequence;
-    leaseExpiry = expires;
-    velocity = {linear, angular};
+    leaseSequence = cmd.sequence;
+    leaseExpiry = cmd.expires;
+    velocity = {cmd.linear, cmd.angular};
     lastLease = now;
   }
 
@@ -275,10 +263,9 @@ private:
         ecm.CreateComponent(joint, gz::sim::components::JointPosition());
       if (!ecm.Component<gz::sim::components::JointVelocity>(joint))
         ecm.CreateComponent(joint, gz::sim::components::JointVelocity());
-      const auto turn = drive.second * wheelSeparation * (i == 0 ? -0.5 : 0.5);
-      const auto wheel = applied ? (drive.first + turn) / wheelRadius : 0;
-      ecm.SetComponentData<gz::sim::components::JointVelocityCmd>(
-          joint, {std::clamp(wheel, -maxWheel, maxWheel)});
+      const auto cmd = ComputeWheelVelocityCmd(drive.first, drive.second, wheelRadius,
+                                               wheelSeparation, maxWheel, i == 1, applied);
+      ecm.SetComponentData<gz::sim::components::JointVelocityCmd>(joint, {cmd});
     }
     const bool moving = applied && (drive.first != 0 || drive.second != 0);
     if (applied && (lastApplied.empty() || moving != lastMoving))
@@ -369,14 +356,7 @@ private:
     data << std::setprecision(17) << scan.angle_min() << ' ' << scan.angle_step()
          << ' ' << scan.range_min() << ' ' << scan.range_max();
     for (const auto range : scan.ranges())
-    {
-      if (range == INFINITY)
-        data << ' ' << scan.range_max();
-      else if (!std::isfinite(range) || range < scan.range_min() || range > scan.range_max())
-        data << " unknown";
-      else
-        data << ' ' << range;
-    }
+      AppendScanRange(data, range, scan.range_min(), scan.range_max());
     RecordSample(1, "lidar", "lidar_link", SourceTime(scan.header()), data.str());
   }
 

@@ -233,3 +233,91 @@ class GitHubQualificationTest(unittest.TestCase):
             request, None, 302, "", {}, "https://artifact-storage.example/download",
         )
         self.assertFalse(redirected.has_header("Authorization"))
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            _GitHubRedirect().redirect_request(request, None, 302, "", {}, "http://insecure.example/x")
+
+    def test_evidence_and_github_error_branches(self):
+        import os
+        from unittest.mock import patch
+        from urllib.error import URLError
+        from scripts import release_evidence as re_mod
+
+        # Invalid revision, run_identity, provider version/unit/profile/build/outputs/evidence types
+        with self.assertRaisesRegex(ValueError, "object"):
+            validate_release_inputs([], REVISION, RUN)
+        with self.assertRaisesRegex(ValueError, "Git object ID"):
+            validate_release_inputs(provider_records(), "bad-sha", RUN)
+        with self.assertRaisesRegex(ValueError, "id and attempt"):
+            validate_release_inputs(provider_records(), REVISION, {"id": "1"})
+        with self.assertRaisesRegex(ValueError, "positive decimal"):
+            validate_release_inputs(provider_records(), REVISION, {"id": "0", "attempt": "1"})
+
+        for mutator, pattern in (
+            (lambda r: r["C4"].__setitem__("version", "2.0"), "unsupported"),
+            (lambda r: r["C4"].__setitem__("sourceRevision", "b" * 40), "does not match"),
+            (lambda r: r["C4"].__setitem__("unit", "U9"), "unit or profile"),
+            (lambda r: r["C4"].__setitem__("buildEntry", "   "), "nonblank"),
+            (lambda r: r["C4"].__setitem__("outputs", []), "required entries"),
+            (lambda r: r["C4"].__setitem__("evidence", {}), "must be a list"),
+            (lambda r: r["C4"]["evidence"].append({**r["C4"]["evidence"][0], "check": "extra"}), "unrecognized"),
+        ):
+            rec = provider_records()
+            mutator(rec)
+            with self.assertRaisesRegex(ValueError, pattern):
+                validate_release_inputs(rec, REVISION, RUN)
+
+        with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+            re_mod._unique_json([("a", 1), ("a", 2)])
+        with self.assertRaisesRegex(ValueError, "Git object ID"):
+            fetch_qualification("short", RUN, get=self.get)
+
+        # _artifact_entries error branches
+        with self.assertRaisesRegex(ValueError, "no SHA-256"):
+            re_mod._artifact_entries(self.get, self.endpoint, {"id": 1, "digest": "bad"}, ("x",))
+        bad_zip = b"not-a-zip"
+        art = {"id": 99, "digest": f"sha256:{sha256(bad_zip).hexdigest()}"}
+        with self.assertRaisesRegex(ValueError, "valid ZIP"):
+            re_mod._artifact_entries(lambda _: bad_zip, self.endpoint, art, ("x",))
+
+        buf = BytesIO()
+        with ZipFile(buf, "w") as zf:
+            zf.writestr("other.txt", b"hi")
+        zbytes = buf.getvalue()
+        art2 = {"id": 100, "digest": f"sha256:{sha256(zbytes).hexdigest()}"}
+        with self.assertRaisesRegex(ValueError, "unexpected files"):
+            re_mod._artifact_entries(lambda _: zbytes, self.endpoint, art2, ("expected.txt",))
+
+        # _github_get branches (missing token, URLError, oversize, success)
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "GH_TOKEN|token"):
+                re_mod._github_get("/test")
+
+        class _Resp:
+            def __init__(self, payload):
+                self._p = payload
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                pass
+            def read(self, limit):
+                return self._p[:limit]
+
+        class _Opener:
+            def __init__(self, payload=None, err=None):
+                self._p, self._e = payload, err
+            def open(self, req, timeout=25):
+                if self._e:
+                    raise self._e
+                return _Resp(self._p)
+
+        with patch.dict(os.environ, {"GH_TOKEN": "tok"}):
+            with patch("scripts.release_evidence.build_opener", return_value=_Opener(payload=b"ok")):
+                self.assertEqual(re_mod._github_get("/test"), b"ok")
+            with patch("scripts.release_evidence.build_opener", return_value=_Opener(err=URLError("down"))):
+                with self.assertRaisesRegex(ValueError, "unavailable"):
+                    re_mod._github_get("/test")
+            oversize = b"x" * (re_mod._API_LIMIT + 1)
+            with patch("scripts.release_evidence.build_opener", return_value=_Opener(payload=oversize)):
+                with self.assertRaisesRegex(ValueError, "size limit"):
+                    re_mod._github_get("/test")
+

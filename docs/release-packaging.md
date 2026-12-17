@@ -108,6 +108,7 @@ and observing the map. For the other entry points, check arguments without
 starting a node:
 
 ```bash
+ros2 launch amr_bringup web_control_simulation.launch.py --show-args
 ros2 launch amr_bringup laptop_mapping.launch.py --show-args
 ros2 launch amr_bringup simulation_profiles.launch.py --show-args
 ros2 launch amr_bringup physical_mapping.launch.py --show-args

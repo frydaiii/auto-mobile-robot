@@ -38,7 +38,12 @@ class RunSkillTest(unittest.TestCase):
             setup.write_text(f'export PATH="{binary}:$PATH"\n')
             env = dict(os.environ, AMR_ROS_SETUP=str(setup))
             env.pop('AMR_WORKSPACE', None)
-            for mode, args in [('launch', ['gui:=false', 'rviz:=false']), ('keyboard', [])]:
+            cases = [
+                ('launch', ['gui:=false', 'rviz:=false']),
+                ('web', ['gui:=false', 'web_port:=8088']),
+                ('keyboard', []),
+            ]
+            for mode, args in cases:
                 result = subprocess.run(['bash', str(runner), mode, *args],
                                         cwd='/tmp', env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -46,6 +51,11 @@ class RunSkillTest(unittest.TestCase):
                 if mode == 'launch':
                     self.assertIn('built', result.stdout)
                     self.assertIn('mapping.launch.py\ngui:=false\nrviz:=false', result.stdout)
+                    self.assertIn('xcb', result.stdout)
+                    (workspace / 'install/setup.bash').write_text('export AMR_TEST_OVERLAY=loaded\n')
+                elif mode == 'web':
+                    self.assertIn('built', result.stdout)
+                    self.assertIn('web_control_simulation.launch.py\ngui:=false\nweb_port:=8088', result.stdout)
                     self.assertIn('xcb', result.stdout)
                     (workspace / 'install/setup.bash').write_text('export AMR_TEST_OVERLAY=loaded\n')
                 else:

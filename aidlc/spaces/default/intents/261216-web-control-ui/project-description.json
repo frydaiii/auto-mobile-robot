@@ -1,0 +1,1 @@
+"i want add control UI for the robot. It should run as a web, and allow 2 things:\n- control the robot when in manual mode\n- show map and current location if the map already discovered, else show the dicovering map"

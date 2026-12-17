@@ -61,6 +61,7 @@ class OccupancyGrid:
     resolution: float
     origin: tuple[float, float]
     cells: tuple[int, ...]
+    origin_yaw: float = 0.0
 
     def __post_init__(self):
         _require_nonempty(self.map_id, 'map_id')
@@ -74,6 +75,7 @@ class OccupancyGrid:
             raise ValueError('origin must be a 2-tuple')
         _require_finite(self.origin[0], 'origin.x')
         _require_finite(self.origin[1], 'origin.y')
+        _require_finite(self.origin_yaw, 'origin_yaw')
         if not isinstance(self.cells, tuple) or len(self.cells) != self.width * self.height:
             raise ValueError('cells length must equal width * height')
         if any(cell not in VALID_CELL_VALUES for cell in self.cells):

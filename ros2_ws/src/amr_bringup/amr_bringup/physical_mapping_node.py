@@ -8,7 +8,7 @@ import socket
 import stat
 import struct
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from time import monotonic_ns, sleep as wall_sleep
 
@@ -23,6 +23,8 @@ from .laptop_mapping_node import (
 )
 from .physical_link import MAX_PACKET, ProtocolError
 from .physical_robot_adapter import PhysicalMotionGate, PhysicalRobotAdapter, STARTUP_NS
+from .simulation_mode_gate import STATIONARY_RAD_S
+from .simulation_profile_node import OperatorRequests
 
 PRIVATE_NETWORKS = tuple(ipaddress.IPv4Network(cidr) for cidr in
                          ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
@@ -171,23 +173,137 @@ def compose(adapter, runtime_dir, map_root, *, mapping_config=DEFAULT_CONFIG_PAT
 
 
 class PhysicalRuntime(Node):
-    def __init__(self, adapter, service):
+    def __init__(
+        self,
+        adapter,
+        service,
+        *,
+        runtime_dir: str | Path | None = None,
+        clock=monotonic_ns,
+        wheel_radius: float = 0.0325,
+        wheel_separation: float = 0.220,
+    ):
         super().__init__('physical_mapping', enable_rosout=False, start_parameter_services=False)
         self._adapter = adapter
         self._service = service
+        self._clock = clock
+        self._wheel_radius = float(wheel_radius)
+        self._wheel_separation = float(wheel_separation)
         self._next_service_ns = 0
+        resolved_dir = Path(runtime_dir) if runtime_dir is not None else service._runtime_dir
+        self._operator_requests = OperatorRequests(resolved_dir / 'physical_operator.sock', os.getuid())
         self._poll_timer = self.create_timer(0.002, None, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
     def run(self):
         run_poll_timer(self._poll_timer, self.poll, lambda: rclpy.ok(context=self.context))
 
+    def gate_state(self) -> dict:
+        now = self._clock()
+        gate = self._service.gate
+        snap = gate.snapshot()
+        health = self._adapter.health(now)
+        wheel_h = health['wheel_feedback']
+        if wheel_h.status == 'fresh' and wheel_h.sample is not None:
+            wl = wheel_h.sample.payload.left_velocity
+            wr = wheel_h.sample.payload.right_velocity
+            linear_v = 0.5 * self._wheel_radius * (wl + wr)
+            angular_v = self._wheel_radius * (wr - wl) / self._wheel_separation
+            stationary = max(abs(wl), abs(wr)) <= STATIONARY_RAD_S
+        else:
+            linear_v = None
+            angular_v = None
+            stationary = False
+        unfresh = [k for k, v in health.items() if v.status != 'fresh']
+        ctrl_fault = self._adapter.controller_fault if not self._adapter.waiting_for_permission else ''
+        active_fault = snap.fault if (snap.fault is not None and not gate._is_benign_startup_fault()) else None
+        hardware_inhibited = (
+            (not self._adapter.connected)
+            or (active_fault is not None)
+            or bool(unfresh)
+            or bool(ctrl_fault)
+        )
+        if active_fault is not None:
+            fault_reason = active_fault.cause
+        elif ctrl_fault:
+            fault_reason = ctrl_fault
+        elif not self._adapter.connected:
+            fault_reason = 'controller disconnected'
+        elif unfresh:
+            fault_reason = f'required input unavailable: {", ".join(unfresh)}'
+        else:
+            fault_reason = None
+        t_state = gate.transition_state
+        return {
+            **asdict(snap),
+            'ok': True,
+            'profile': 'physical',
+            'gateEpoch': snap.gate_epoch,
+            'modeGeneration': snap.generation,
+            'transitionState': t_state,
+            'transition_state': t_state,
+            'stationary': stationary,
+            'linearVelocityMps': linear_v,
+            'angularVelocityRadps': angular_v,
+            'linear_velocity_mps': linear_v,
+            'angular_velocity_radps': angular_v,
+            'hardwareInhibited': hardware_inhibited,
+            'hardware_inhibited': hardware_inhibited,
+            'faultReason': fault_reason,
+            'fault_reason': fault_reason,
+            'health': {key: value.status for key, value in health.items()},
+            'health_causes': {key: value.reason for key, value in health.items()},
+        }
+
+    def _handle_operator_request(self, request: dict) -> dict:
+        op = request.get('op')
+        gate = self._service.gate
+        if op == 'state':
+            return self.gate_state()
+        if op == 'init_autonomous':
+            ok = gate.init_autonomous()
+            return {'ok': ok, 'mode': gate.mode, 'reason': None if ok else 'cannot initialize autonomous mode'}
+        if op == 'mode':
+            accepted = gate.request_mode(request.get('mode'))
+            return {
+                'ok': True,
+                'accepted': accepted,
+                'transitionState': gate.transition_state,
+                'reason': None if accepted else 'mode switch rejected',
+            }
+        if op == 'drive':
+            sess = self._service.coordinator.status()
+            return gate.admit_manual_drive(
+                seq=request.get('seq'),
+                linear_mps=request.get('linearMps'),
+                angular_radps=request.get('angularRadps'),
+                lease_duration_ms=request.get('leaseDurationMs', 180),
+                session_id=sess.sessionId,
+                gate_epoch=request.get('gateEpoch'),
+                mode_generation=request.get('modeGeneration'),
+            )
+        if op == 'stop':
+            gate.stop()
+            return {'ok': True, 'accepted': True, 'stopped': True, 'reason': None}
+        if op == 'clear_inhibit':
+            recovered = gate.clear_inhibit()
+            return {'ok': True, 'recovered': recovered, 'reason': None if recovered else 'cannot clear inhibit'}
+        return {'ok': False, 'error': 'operator action unavailable on this endpoint'}
+
     def poll(self):
         self._adapter.poll()
-        now = monotonic_ns()
+        now = self._clock()
+        wheel_h = self._adapter.health(now)['wheel_feedback']
+        if wheel_h.status == 'fresh' and wheel_h.sample is not None:
+            self._service.gate.confirm_stationary(wheel_h.sample)
         self._service.gate.advance(now)
+        self._operator_requests.poll(self._handle_operator_request)
         if now >= self._next_service_ns:
             self._next_service_ns = now + 20_000_000
             self._service.step_once()
+
+    def destroy_node(self):
+        self._operator_requests.close()
+        return super().destroy_node()
 
 
 def run_poll_timer(timer, poll, running):

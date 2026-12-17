@@ -1,0 +1,26 @@
+{
+  "stage": "nfr-requirements",
+  "unit": "u3-web-control-ui",
+  "upstream_ids": [
+    "NFR1",
+    "NFR2",
+    "NFR3",
+    "NFR4",
+    "NFR5",
+    "NFR6",
+    "NFR7",
+    "NFR8",
+    "NFR9"
+  ],
+  "coverage": [
+    { "id": "NFR1", "status": "OK", "target": "performance-requirements.md", "notes": "NFR-UI-1.1 (100 ms hold heartbeat + t=0), NFR-UI-1.2 (<=50 ms stop emission)." },
+    { "id": "NFR2", "status": "OK", "target": "performance-requirements.md", "notes": "NFR-UI-2.1 (>=5 Hz pose), NFR-UI-2.2 (<=16 ms grid decode/paint), NFR-UI-2.3 (<=50 ms input handler)." },
+    { "id": "NFR3", "status": "OK", "target": "security-requirements.md", "notes": "NFR-UI-3.1 (offline + CSP default-src 'self'), NFR-UI-3.2 (textContent XSS defense), NFR-UI-3.3 (strict frame/RLE validation), NFR-UI-3.4 (Read-Only fail-closed)." },
+    { "id": "NFR4", "status": "OK", "target": "performance-requirements.md", "notes": "NFR-UI-1.3 (800 ms session heartbeat), NFR-UI-4.1 (zero polling floods across 5+ concurrent tabs)." },
+    { "id": "NFR5", "status": "OK", "target": "tech-stack-decisions.md", "notes": "Zero-dependency ES2022/HTML5/CSS3 bundle targeting evergreen desktop & mobile browsers (360px-1920px+)." },
+    { "id": "NFR6", "status": "OK", "target": "tech-stack-decisions.md", "notes": "Built-in Node v26 V8 coverage enforcing >=90% line, branch, and function coverage offline." },
+    { "id": "NFR7", "status": "OK", "target": "tech-stack-decisions.md", "notes": "Zero third-party dependencies ($0, Apache-2.0 first-party code + MIT Node.js tooling)." },
+    { "id": "NFR8", "status": "OK", "target": "security-requirements.md", "notes": "NFR-UI-8.1 surfaces structured host inhibit/error diagnostics without raw JS stack traces or secrets." },
+    { "id": "NFR9", "status": "OK", "target": "security-requirements.md", "notes": "NFR-UI-9.1 enforces STOP != EMERGENCY STOP and software-only test scope." }
+  ]
+}

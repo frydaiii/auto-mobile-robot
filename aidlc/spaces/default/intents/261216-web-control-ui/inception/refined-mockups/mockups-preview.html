@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Control UI — Refined Mockups Interactive Preview</title>
+<style>
+  :root {
+    --bg-app: #0B1017;
+    --bg-surface: #131A24;
+    --bg-elevated: #1B2432;
+    --border-subtle: #283548;
+    --border-strong: #3B4D66;
+    --text-primary: #E6EDF3;
+    --text-secondary: #9FB0C4;
+    --map-unknown: #161D27;
+    --map-free: #273447;
+    --map-obstacle: #F0F6FC;
+    --accent-sky: #38BDF8;
+    --accent-emerald: #34D399;
+    --accent-amber: #FBBF24;
+    --accent-coral: #F87171;
+    --pill-sky-bg: #102A3A;
+    --pill-emerald-bg: #0F2E26;
+    --pill-amber-bg: #2E230E;
+    --pill-coral-bg: #32161B;
+    --pill-neutral-bg: #1E2734;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Ubuntu Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #06090E;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    line-height: 1.4;
+  }
+
+  /* Preview State Switcher Bar */
+  .preview-nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #0E141D;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .preview-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-sky);
+    margin-right: 8px;
+  }
+  .preview-nav a {
+    color: var(--text-primary);
+    text-decoration: none;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .preview-nav a:hover, .preview-nav a:focus-visible {
+    border-color: var(--accent-sky);
+    outline: 2px solid var(--accent-sky);
+    outline-offset: 1px;
+  }
+
+  /* Pure-CSS :target Screen Visibility (first state shown by default) */
+  .stage-wrap {
+    max-width: 1360px;
+    margin: 18px auto 40px;
+    padding: 0 16px;
+  }
+  .screen { display: none; }
+  .screen:first-of-type { display: block; }
+  .stage-wrap:has(.screen:target) .screen:first-of-type { display: none; }
+  .screen:target { display: block; }
+
+  .screen-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+  }
+  .screen-meta h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .ux-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ux-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--pill-sky-bg);
+    color: var(--accent-sky);
+    border: 1px solid #1E4D6B;
+  }
+
+  /* App Frame */
+  .app-frame {
+    background: var(--bg-app);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  }
+  .app-frame.mobile-frame {
+    max-width: 390px;
+    margin: 0 auto;
+    border-radius: 24px;
+    border-width: 3px;
+  }
+
+  /* Top Status Header */
+  .top-header {
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-mark {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-primary);
+    margin-right: 6px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .badge-emerald { background: var(--pill-emerald-bg); color: #A7F3D0; border-color: #1F5B49; }
+  .badge-sky { background: var(--pill-sky-bg); color: #BAE6FD; border-color: #1F5778; }
+  .badge-amber { background: var(--pill-amber-bg); color: #FDE68A; border-color: #6B4D12; }
+  .badge-coral { background: var(--pill-coral-bg); color: #FECACA; border-color: #7A2934; }
+  .badge-neutral { background: var(--pill-neutral-bg); color: var(--text-secondary); border-color: var(--border-subtle); }
+
+  /* Inhibit / Fault Banner */
+  .banner {
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .banner-amber { background: #2D2310; color: #FDE68A; border-bottom-color: #6B4D12; }
+  .banner-coral { background: #311519; color: #FECACA; border-bottom-color: #7A2934; }
+
+  /* Main Split Layout */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    min-height: 590px;
+  }
+  .mobile-frame .workspace {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  /* 2D Map Viewport */
+  .map-pane {
+    position: relative;
+    background: var(--map-unknown);
+    min-height: 460px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .mobile-frame .map-pane { min-height: 310px; }
+  .map-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .map-dim { opacity: 0.42; }
+
+  .hud-pose {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: rgba(19, 26, 36, 0.92);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-pose .hud-sub {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .hud-pose .hud-stale {
+    display: block;
+    color: #FDE68A;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  .map-controls {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .zoom-row { display: flex; gap: 8px; }
+  .cam-btn {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: rgba(27, 36, 50, 0.94);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .cam-btn.highlight {
+    background: var(--pill-sky-bg);
+    border: 2px solid var(--accent-sky);
+    color: #E0F2FE;
+  }
+
+  .map-center-card {
+    max-width: 420px;
+    margin: 20px;
+    padding: 20px 22px;
+    border-radius: 12px;
+    background: rgba(19, 26, 36, 0.95);
+    border: 1px solid var(--border-strong);
+    text-align: center;
+  }
+  .map-center-card h2 { margin: 0 0 8px; font-size: 16px; }
+  .map-center-card p { margin: 0; font-size: 13px; color: var(--text-secondary); }
+  .map-center-card code {
+    font-family: var(--font-mono);
+    color: var(--accent-sky);
+    background: #0B1017;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* Control Dock */
+  .dock {
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border-subtle);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mobile-frame .dock {
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+    padding: 12px;
+    gap: 10px;
+  }
+  .dock-card {
+    background: #0F151E;
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .dock-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .btn {
+    min-height: 48px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    text-align: center;
+  }
+  .btn:focus-visible { outline: 2px solid var(--accent-sky); outline-offset: 2px; }
+  .btn-sky { background: var(--accent-sky); color: #0B1017; border-color: var(--accent-sky); }
+  .btn-amber { background: var(--accent-amber); color: #0B1017; border-color: var(--accent-amber); }
+  .btn-amber-outline { background: var(--pill-amber-bg); color: #FDE68A; border: 2px solid var(--accent-amber); }
+  .btn-emerald { background: var(--pill-emerald-bg); color: #A7F3D0; border: 1px solid var(--accent-emerald); }
+  .btn-stop {
+    min-height: 56px;
+    background: var(--accent-coral);
+    color: #0B1017;
+    border-color: var(--accent-coral);
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+  .mobile-frame .btn-stop { min-height: 64px; font-size: 16px; }
+  .btn-disabled {
+    opacity: 0.42;
+    pointer-events: none;
+    background: #171F2B;
+    color: var(--text-secondary);
+    border-color: var(--border-subtle);
+  }
+  .hint {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  /* Speed Segmented Toggle */
+  .seg-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .seg-btn {
+    min-height: 48px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .seg-btn.active {
+    background: var(--pill-amber-bg);
+    border: 2px solid var(--accent-amber);
+    color: #FDE68A;
+  }
+  .seg-btn span { font-family: var(--font-mono); font-size: 10px; font-weight: 500; }
+
+  /* 4-Way D-Pad */
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(3, 56px);
+    gap: 8px;
+    justify-content: center;
+    margin: 4px 0 10px;
+  }
+  .dpad-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 18px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .dpad-btn small { font-size: 9px; font-family: var(--font-mono); color: var(--text-secondary); }
+  .dpad-btn.holding {
+    background: var(--pill-amber-bg);
+    border: 2px solid var(--accent-amber);
+    color: #FDE68A;
+  }
+  .dpad-btn.disabled { opacity: 0.38; pointer-events: none; }
+  .dpad-up { grid-column: 2; grid-row: 1; }
+  .dpad-left { grid-column: 1; grid-row: 2; }
+  .dpad-center {
+    grid-column: 2; grid-row: 2;
+    border-radius: 10px;
+    border: 1px dashed var(--border-subtle);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--text-secondary);
+  }
+  .dpad-right { grid-column: 3; grid-row: 2; }
+  .dpad-down { grid-column: 2; grid-row: 3; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="preview-nav" aria-label="Mockup screen states">
+  <span class="preview-title">Refined Mockups Preview</span>
+  <a href="#state-readonly">1. Read-Only (Known Map)</a>
+  <a href="#state-mapping-running">2. Active Mapping (Stop Mapping)</a>
+  <a href="#state-mapping-paused">3. Paused (Switch / Resume)</a>
+  <a href="#state-manual-desktop">4. Manual Drive (Desktop)</a>
+  <a href="#state-manual-mobile">5. Manual Drive (Mobile 360px)</a>
+  <a href="#state-loading">6. Loading / Connecting</a>
+  <a href="#state-empty">7. Empty (No Map Loaded)</a>
+  <a href="#state-error-offline">8. Inhibit &amp; Offline</a>
+</nav>
+
+<div class="stage-wrap">
+
+  <!-- STATE 1: READ-ONLY KNOWN MAP -->
+  <section id="state-readonly" class="screen">
+    <div class="screen-meta">
+      <h1>State 1 — Safe Entry: Read-Only Viewing on Known Map (Desktop)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX0.0.1</span>
+        <span class="ux-tag">UX0.0.2</span>
+        <span class="ux-tag">UX2.1.1</span>
+        <span class="ux-tag">UX2.5.1</span>
+        <span class="ux-tag">UX3.1.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-emerald">&#9679; Connected</span>
+        <span class="badge badge-sky">&#9635; Known Map</span>
+        <span class="badge badge-emerald">&#9881; Autonomous</span>
+        <span class="badge badge-neutral">&#128065; Read-Only &middot; No Active Controller</span>
+        <span class="badge badge-sky">&#10148; Localized</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <svg class="map-svg" viewBox="0 0 640 480" role="img" aria-label="Known 2D floor map with robot localized near center">
+            <rect width="640" height="480" fill="#161D27"/>
+            <rect x="90" y="70" width="460" height="330" fill="#273447" stroke="#F0F6FC" stroke-width="6"/>
+            <rect x="210" y="150" width="90" height="75" fill="#161D27" stroke="#F0F6FC" stroke-width="5"/>
+            <rect x="380" y="250" width="75" height="60" fill="#161D27" stroke="#F0F6FC" stroke-width="5"/>
+            <line x1="340" y1="70" x2="340" y2="205" stroke="#F0F6FC" stroke-width="6"/>
+            <circle cx="315" cy="290" r="15" fill="#38BDF8" stroke="#0B1017" stroke-width="3"/>
+            <polygon points="315,277 323,296 315,291 307,296" fill="#FFFFFF"/>
+          </svg>
+          <div class="hud-pose">
+            x: 1.24 m &middot; y: -0.38 m &middot; yaw: 90&deg;
+            <span class="hud-sub">v: 0.00 m/s &middot; w: 0.00 rad/s &middot; Updated &lt;1s ago</span>
+          </div>
+          <div class="map-controls">
+            <div class="zoom-row">
+              <a class="cam-btn" href="#state-readonly" aria-label="Zoom in map">+</a>
+              <a class="cam-btn" href="#state-readonly" aria-label="Zoom out map">&minus;</a>
+            </div>
+            <a class="cam-btn" href="#state-readonly">&#8982; Following Robot</a>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>Idle</span></div>
+            <a class="btn btn-sky" href="#state-mapping-running">Take Control</a>
+            <div class="hint">Click Take Control to unlock session and mode actions</div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Session &amp; Mode</span><span>Locked</span></div>
+            <a class="btn btn-disabled" href="#state-readonly">Switch to Manual</a>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Speed</span><span>Locked</span></div>
+            <div class="seg-group">
+              <span class="seg-btn btn-disabled">Slow 50%<span>0.075 m/s</span></span>
+              <span class="seg-btn btn-disabled">Normal 100%<span>0.150 m/s</span></span>
+            </div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Drive</span><span>Read-Only</span></div>
+            <div class="dpad">
+              <span class="dpad-btn dpad-up disabled">&#9650;<small>W</small></span>
+              <span class="dpad-btn dpad-left disabled">&#9664;<small>A</small></span>
+              <span class="dpad-center">LOCK</span>
+              <span class="dpad-btn dpad-right disabled">&#9654;<small>D</small></span>
+              <span class="dpad-btn dpad-down disabled">&#9660;<small>S</small></span>
+            </div>
+            <span class="btn btn-stop btn-disabled">STOP</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 2: ACTIVE AUTONOMOUS MAPPING (STOP MAPPING) -->
+  <section id="state-mapping-running" class="screen">
+    <div class="screen-meta">
+      <h1>State 2 — Controlling Tab During Active Autonomous Mapping (<code>Stop Mapping</code>)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX2.1.1</span>
+        <span class="ux-tag">UX2.2.1</span>
+        <span class="ux-tag">UX4.1.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-emerald">&#9679; Connected</span>
+        <span class="badge badge-amber">&#9673; Discovering Map</span>
+        <span class="badge badge-emerald">&#9881; Autonomous</span>
+        <span class="badge badge-sky">&#9733; Controlling</span>
+        <span class="badge badge-sky">&#10148; Localized</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <svg class="map-svg" viewBox="0 0 640 480" role="img" aria-label="Growing discovering occupancy map with robot exploring frontier">
+            <rect width="640" height="480" fill="#161D27"/>
+            <polygon points="110,120 390,120 430,220 350,350 140,340 110,250" fill="#273447"/>
+            <polyline points="110,250 110,120 390,120" fill="none" stroke="#F0F6FC" stroke-width="6"/>
+            <polyline points="140,340 350,350" fill="none" stroke="#F0F6FC" stroke-width="6"/>
+            <line x1="390" y1="120" x2="430" y2="220" stroke="#FBBF24" stroke-width="3" stroke-dasharray="8 6"/>
+            <circle cx="345" cy="215" r="15" fill="#38BDF8" stroke="#0B1017" stroke-width="3"/>
+            <polygon points="359,215 339,223 344,215 339,207" fill="#FFFFFF"/>
+          </svg>
+          <div class="hud-pose">
+            x: 2.10 m &middot; y: 0.45 m &middot; yaw: 0&deg;
+            <span class="hud-sub">v: 0.12 m/s &middot; w: 0.04 rad/s &middot; Updated &lt;1s ago</span>
+          </div>
+          <div class="map-controls">
+            <div class="zoom-row">
+              <a class="cam-btn" href="#state-mapping-running" aria-label="Zoom in map">+</a>
+              <a class="cam-btn" href="#state-mapping-running" aria-label="Zoom out map">&minus;</a>
+            </div>
+            <a class="cam-btn" href="#state-mapping-running">&#8982; Following Robot</a>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>This Tab</span></div>
+            <a class="btn" href="#state-readonly">Release Control</a>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Session &amp; Mode</span><span>Mapping Running</span></div>
+            <a class="btn btn-amber-outline" href="#state-mapping-paused" aria-label="Stop Mapping">&#9632; Stop Mapping</a>
+            <div class="hint">Switch to Manual appears after stopping active mapping</div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Speed</span><span>Auto Mode</span></div>
+            <div class="seg-group">
+              <span class="seg-btn btn-disabled">Slow 50%<span>0.075 m/s</span></span>
+              <span class="seg-btn btn-disabled">Normal 100%<span>0.150 m/s</span></span>
+            </div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Drive</span><span>Disabled in Auto</span></div>
+            <div class="dpad">
+              <span class="dpad-btn dpad-up disabled">&#9650;<small>W</small></span>
+              <span class="dpad-btn dpad-left disabled">&#9664;<small>A</small></span>
+              <span class="dpad-center">AUTO</span>
+              <span class="dpad-btn dpad-right disabled">&#9654;<small>D</small></span>
+              <span class="dpad-btn dpad-down disabled">&#9660;<small>S</small></span>
+            </div>
+            <span class="btn btn-stop btn-disabled">STOP</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 3: MAPPING PAUSED (SWITCH TO MANUAL + RESUME) -->
+  <section id="state-mapping-paused" class="screen">
+    <div class="screen-meta">
+      <h1>State 3 — After Pressing <code>Stop Mapping</code>: Cleanly Paused (<code>Switch to Manual</code> + <code>Resume</code>)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX4.1.1</span>
+        <span class="ux-tag">UX4.2.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-emerald">&#9679; Connected</span>
+        <span class="badge badge-amber">&#9673; Discovering Map</span>
+        <span class="badge badge-emerald">&#9881; Autonomous</span>
+        <span class="badge badge-sky">&#9733; Controlling</span>
+        <span class="badge badge-sky">&#10148; Localized</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <svg class="map-svg" viewBox="0 0 640 480" role="img" aria-label="Paused discovering map with robot stationary">
+            <rect width="640" height="480" fill="#161D27"/>
+            <polygon points="110,120 390,120 430,220 350,350 140,340 110,250" fill="#273447"/>
+            <polyline points="110,250 110,120 390,120" fill="none" stroke="#F0F6FC" stroke-width="6"/>
+            <polyline points="140,340 350,350" fill="none" stroke="#F0F6FC" stroke-width="6"/>
+            <circle cx="345" cy="215" r="15" fill="#38BDF8" stroke="#0B1017" stroke-width="3"/>
+            <polygon points="359,215 339,223 344,215 339,207" fill="#FFFFFF"/>
+          </svg>
+          <div class="hud-pose">
+            x: 2.10 m &middot; y: 0.45 m &middot; yaw: 0&deg;
+            <span class="hud-sub">v: 0.00 m/s (Stationary) &middot; Updated &lt;1s ago</span>
+          </div>
+          <div class="map-controls">
+            <div class="zoom-row">
+              <a class="cam-btn" href="#state-mapping-paused">+</a>
+              <a class="cam-btn" href="#state-mapping-paused">&minus;</a>
+            </div>
+            <a class="cam-btn" href="#state-mapping-paused">&#8982; Following Robot</a>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>This Tab</span></div>
+            <a class="btn" href="#state-readonly">Release Control</a>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Session &amp; Mode</span><span>Mapping Paused</span></div>
+            <div class="btn-row">
+              <a class="btn btn-amber" href="#state-manual-desktop">Switch to Manual</a>
+              <a class="btn btn-emerald" href="#state-mapping-running">&#9654; Resume</a>
+            </div>
+            <div class="hint">Robot stationary &mdash; ready to switch or continue mapping</div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Speed</span><span>Auto Mode</span></div>
+            <div class="seg-group">
+              <span class="seg-btn btn-disabled">Slow 50%<span>0.075 m/s</span></span>
+              <span class="seg-btn btn-disabled">Normal 100%<span>0.150 m/s</span></span>
+            </div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Drive</span><span>Disabled in Auto</span></div>
+            <div class="dpad">
+              <span class="dpad-btn dpad-up disabled">&#9650;<small>W</small></span>
+              <span class="dpad-btn dpad-left disabled">&#9664;<small>A</small></span>
+              <span class="dpad-center">AUTO</span>
+              <span class="dpad-btn dpad-right disabled">&#9654;<small>D</small></span>
+              <span class="dpad-btn dpad-down disabled">&#9660;<small>S</small></span>
+            </div>
+            <span class="btn btn-stop btn-disabled">STOP</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 4: ACTIVE MANUAL DRIVE (DESKTOP) -->
+  <section id="state-manual-desktop" class="screen">
+    <div class="screen-meta">
+      <h1>State 4 — Active Manual Mode with Pan Override &amp; Live Driving (Desktop)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX2.3.1</span>
+        <span class="ux-tag">UX2.4.1</span>
+        <span class="ux-tag">UX4.2.1</span>
+        <span class="ux-tag">UX5.1.1</span>
+        <span class="ux-tag">UX5.2.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-emerald">&#9679; Connected</span>
+        <span class="badge badge-amber">&#9673; Discovering Map</span>
+        <span class="badge badge-amber">&#9889; Manual</span>
+        <span class="badge badge-sky">&#9733; Controlling</span>
+        <span class="badge badge-sky">&#10148; Localized</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <svg class="map-svg" viewBox="0 0 640 480" role="img" aria-label="Panned 2D map showing robot driving forward in manual mode">
+            <rect width="640" height="480" fill="#161D27"/>
+            <polygon points="60,90 340,90 380,190 300,320 90,310 60,220" fill="#273447"/>
+            <polyline points="60,220 60,90 340,90" fill="none" stroke="#F0F6FC" stroke-width="6"/>
+            <polyline points="90,310 300,320" fill="none" stroke="#F0F6FC" stroke-width="6"/>
+            <circle cx="295" cy="185" r="15" fill="#38BDF8" stroke="#0B1017" stroke-width="3"/>
+            <polygon points="309,185 289,193 294,185 289,177" fill="#FFFFFF"/>
+          </svg>
+          <div class="hud-pose">
+            x: 2.34 m &middot; y: 0.45 m &middot; yaw: 0&deg;
+            <span class="hud-sub">v: 0.075 m/s &middot; w: 0.00 rad/s &middot; Updated &lt;1s ago</span>
+          </div>
+          <div class="map-controls">
+            <div class="zoom-row">
+              <a class="cam-btn" href="#state-manual-desktop" aria-label="Zoom in map">+</a>
+              <a class="cam-btn" href="#state-manual-desktop" aria-label="Zoom out map">&minus;</a>
+            </div>
+            <a class="cam-btn highlight" href="#state-manual-desktop">&#8982; Re-center on Robot</a>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>This Tab</span></div>
+            <a class="btn" href="#state-readonly">Release Control</a>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Session &amp; Mode</span><span>Manual Active</span></div>
+            <a class="btn btn-emerald" href="#state-mapping-paused">Switch to Auto</a>
+            <div class="hint">Requires robot stationary before switching</div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Speed Preset</span><span>CommandGate Cap</span></div>
+            <div class="seg-group" role="radiogroup" aria-label="Manual speed preset">
+              <a class="seg-btn active" href="#state-manual-desktop" aria-checked="true">Slow (50%)<span>0.075 m/s</span></a>
+              <a class="seg-btn" href="#state-manual-desktop" aria-checked="false">Normal (100%)<span>0.150 m/s</span></a>
+            </div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Drive</span><span>Hold to Move</span></div>
+            <div class="dpad">
+              <a class="dpad-btn dpad-up holding" href="#state-manual-desktop" aria-label="Drive Forward">&#9650;<small>W</small></a>
+              <a class="dpad-btn dpad-left" href="#state-manual-desktop" aria-label="Turn Left">&#9664;<small>A</small></a>
+              <span class="dpad-center">FWD</span>
+              <a class="dpad-btn dpad-right" href="#state-manual-desktop" aria-label="Turn Right">&#9654;<small>D</small></a>
+              <a class="dpad-btn dpad-down" href="#state-manual-desktop" aria-label="Drive Reverse">&#9660;<small>S</small></a>
+            </div>
+            <a class="btn btn-stop" href="#state-mapping-paused" aria-label="Stop Drive">STOP</a>
+            <div class="hint">Hold W/A/S/D or Arrows &middot; Spacebar to STOP</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 5: MOBILE PORTRAIT (360px THUMB DOCK) -->
+  <section id="state-manual-mobile" class="screen">
+    <div class="screen-meta">
+      <h1>State 5 — Mobile Portrait Manual Control (<code>360 px</code> Thumb Dock)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX0.0.1</span>
+        <span class="ux-tag">UX5.1.1</span>
+        <span class="ux-tag">UX5.2.1</span>
+        <span class="ux-tag">UX5.3.1</span>
+      </div>
+    </div>
+    <div class="app-frame mobile-frame">
+      <header class="top-header">
+        <span class="badge badge-emerald">&#9679; Connected</span>
+        <span class="badge badge-amber">&#9673; Discovering</span>
+        <span class="badge badge-amber">&#9889; Manual</span>
+        <span class="badge badge-sky">&#9733; Controlling</span>
+        <span class="badge badge-sky">&#10148; Localized</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <svg class="map-svg" viewBox="0 0 360 280" role="img" aria-label="Mobile discovering map with robot centered">
+            <rect width="360" height="280" fill="#161D27"/>
+            <polygon points="45,45 280,45 305,140 245,220 70,210 45,145" fill="#273447"/>
+            <polyline points="45,145 45,45 280,45" fill="none" stroke="#F0F6FC" stroke-width="5"/>
+            <polyline points="70,210 245,220" fill="none" stroke="#F0F6FC" stroke-width="5"/>
+            <circle cx="180" cy="135" r="14" fill="#38BDF8" stroke="#0B1017" stroke-width="3"/>
+            <polygon points="180,123 187,141 180,136 173,141" fill="#FFFFFF"/>
+          </svg>
+          <div class="hud-pose">
+            x: 2.34m &middot; y: 0.45m
+            <span class="hud-sub">0.075 m/s &middot; &lt;1s</span>
+          </div>
+          <div class="map-controls">
+            <div class="zoom-row">
+              <a class="cam-btn" href="#state-manual-mobile" aria-label="Zoom in map">+</a>
+              <a class="cam-btn" href="#state-manual-mobile" aria-label="Zoom out map">&minus;</a>
+            </div>
+            <a class="cam-btn" href="#state-manual-mobile" aria-label="Re-center on Robot">&#8982;</a>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="btn-row">
+            <a class="btn btn-emerald" href="#state-mapping-paused">Switch to Auto</a>
+            <a class="btn" href="#state-readonly">Release</a>
+          </div>
+          <div class="seg-group">
+            <a class="seg-btn active" href="#state-manual-mobile">Slow (50%)<span>0.075 m/s</span></a>
+            <a class="seg-btn" href="#state-manual-mobile">Normal (100%)<span>0.150 m/s</span></a>
+          </div>
+          <div class="dpad">
+            <a class="dpad-btn dpad-up" href="#state-manual-mobile" aria-label="Drive Forward">&#9650;</a>
+            <a class="dpad-btn dpad-left" href="#state-manual-mobile" aria-label="Turn Left">&#9664;</a>
+            <span class="dpad-center">HOLD</span>
+            <a class="dpad-btn dpad-right" href="#state-manual-mobile" aria-label="Turn Right">&#9654;</a>
+            <a class="dpad-btn dpad-down" href="#state-manual-mobile" aria-label="Drive Reverse">&#9660;</a>
+          </div>
+          <a class="btn btn-stop" href="#state-mapping-paused" aria-label="Stop Drive">STOP</a>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 6: LOADING / CONNECTING -->
+  <section id="state-loading" class="screen">
+    <div class="screen-meta">
+      <h1>State 6 — Loading / Connecting State (Fail-Closed)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX1.5.1</span>
+        <span class="ux-tag">UX2.1.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-neutral">&#8987; Connecting...</span>
+        <span class="badge badge-neutral">&#9635; Map Pending</span>
+        <span class="badge badge-neutral">&#9881; Mode Unknown</span>
+        <span class="badge badge-neutral">&#128274; Controls Locked</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <div class="map-center-card">
+            <h2>Connecting to local robot gateway...</h2>
+            <p>Waiting for live session state over local Wi-Fi. All driving and mode controls remain locked fail-safe until the host responds.</p>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>Connecting</span></div>
+            <span class="btn btn-disabled">Take Control</span>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Drive</span><span>Locked</span></div>
+            <span class="btn btn-stop btn-disabled">STOP</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 7: EMPTY (NO MAP LOADED) -->
+  <section id="state-empty" class="screen">
+    <div class="screen-meta">
+      <h1>State 7 — Empty State: Connected, No Map Loaded Yet</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX2.1.1</span>
+        <span class="ux-tag">UX2.3.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-emerald">&#9679; Connected</span>
+        <span class="badge badge-neutral">&#9635; No Map Loaded</span>
+        <span class="badge badge-emerald">&#9881; Autonomous</span>
+        <span class="badge badge-neutral">&#128065; Read-Only &middot; No Active Controller</span>
+        <span class="badge badge-neutral">&#9888; Pose Unavailable</span>
+      </header>
+      <div class="workspace">
+        <main class="map-pane">
+          <div class="map-center-card">
+            <h2>No Map Loaded</h2>
+            <p>Start a new map (<code>create-map</code>) or load a saved map (<code>select-map</code>) in <code>laptop_mapping_operator</code> CLI on the host laptop to display the live 2D map here.</p>
+          </div>
+          <div class="hud-pose">
+            x: n/a &middot; y: n/a &middot; yaw: n/a
+            <span class="hud-sub">Pose Unavailable &mdash; never snapped to (0, 0)</span>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>Idle</span></div>
+            <a class="btn btn-sky" href="#state-manual-desktop">Take Control</a>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Session &amp; Mode</span><span>No Active Session</span></div>
+            <span class="btn btn-disabled">Switch to Manual</span>
+            <div class="hint">Resume is hidden when no paused mapping session exists</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 8: INHIBIT BANNER & OFFLINE / STALE RECOVERY -->
+  <section id="state-error-offline" class="screen">
+    <div class="screen-meta">
+      <h1>State 8 — Error, Inhibit Banner &amp; Connection Lost (Stale Data + Deadman Cutoff)</h1>
+      <div class="ux-tags">
+        <span class="ux-tag">UX1.5.1</span>
+        <span class="ux-tag">UX2.3.1</span>
+        <span class="ux-tag">UX2.5.1</span>
+        <span class="ux-tag">UX3.2.1</span>
+        <span class="ux-tag">UX4.3.1</span>
+      </div>
+    </div>
+    <div class="app-frame">
+      <header class="top-header">
+        <span class="brand-mark">AMR Control</span>
+        <span class="badge badge-coral">&#10006; Reconnecting</span>
+        <span class="badge badge-sky">&#9635; Known Map (Stale)</span>
+        <span class="badge badge-neutral">&#9881; Mode Unknown</span>
+        <span class="badge badge-neutral">&#128065; Read-Only</span>
+        <span class="badge badge-amber">&#9888; Pose Unavailable</span>
+      </header>
+      <div class="banner banner-coral" role="alert">
+        &#9888; Host connection lost &mdash; manual driving stopped immediately. Reconnecting automatically (next retry in 2s); tab will resync in Read-Only Viewing.
+      </div>
+      <div class="banner banner-amber" role="status">
+        &#9432; Example stationary-check inhibit: &ldquo;Robot is moving &mdash; stop before switching to Auto.&rdquo; (Auto-clears once stationary.)
+      </div>
+      <div class="workspace">
+        <main class="map-pane">
+          <svg class="map-svg map-dim" viewBox="0 0 640 480" role="img" aria-label="Dimmed last known map snapshot while reconnecting">
+            <rect width="640" height="480" fill="#161D27"/>
+            <rect x="90" y="70" width="460" height="330" fill="#273447" stroke="#F0F6FC" stroke-width="6"/>
+            <rect x="210" y="150" width="90" height="75" fill="#161D27" stroke="#F0F6FC" stroke-width="5"/>
+            <circle cx="315" cy="290" r="15" fill="none" stroke="#9FB0C4" stroke-width="3" stroke-dasharray="5 4"/>
+          </svg>
+          <div class="hud-pose">
+            x: n/a &middot; y: n/a &middot; yaw: n/a
+            <span class="hud-stale">Stale telemetry &middot; Last updated 4s ago</span>
+          </div>
+        </main>
+        <aside class="dock">
+          <div class="dock-card">
+            <div class="dock-label"><span>Control Ownership</span><span>Offline</span></div>
+            <span class="btn btn-disabled">Take Control</span>
+            <div class="hint">Stale control locks expire automatically after 3.0s</div>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Session &amp; Mode</span><span>Locked Offline</span></div>
+            <span class="btn btn-disabled">Switch to Manual</span>
+          </div>
+          <div class="dock-card">
+            <div class="dock-label"><span>Manual Drive</span><span>Cutoff Active</span></div>
+            <div class="dpad">
+              <span class="dpad-btn dpad-up disabled">&#9650;</span>
+              <span class="dpad-btn dpad-left disabled">&#9664;</span>
+              <span class="dpad-center">OFF</span>
+              <span class="dpad-btn dpad-right disabled">&#9654;</span>
+              <span class="dpad-btn dpad-down disabled">&#9660;</span>
+            </div>
+            <span class="btn btn-stop btn-disabled">STOP</span>
+            <div class="hint"><a href="#state-readonly" style="color: var(--accent-sky);">Simulate Reconnect &rarr; Read-Only</a></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "amr-web-control-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline local LAN browser control and live 2D map UI for AMR",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/lint.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}

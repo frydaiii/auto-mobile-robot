@@ -1,0 +1,38 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-robot-runtime-bridges",
+  "upstream_ids": [
+    "NFR1.1",
+    "NFR1.2",
+    "NFR2.1",
+    "NFR2.2",
+    "NFR3.1",
+    "NFR3.2",
+    "NFR3.3",
+    "NFR5.1",
+    "NFR7.1",
+    "NFR4.1",
+    "NFR4.2",
+    "NFR6.1",
+    "NFR6.2",
+    "NFR9.1",
+    "NFR8.1"
+  ],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "PhysicalMotionGate <= 180 ms localExpiryNs C3 STOP vs 250 ms DRIVE_NS margin" },
+    { "id": "NFR1.2", "status": "OK", "target": "Non-blocking single-pass OperatorRequests polling on 10 ms sim / 2 ms physical ticks" },
+    { "id": "NFR2.1", "status": "OK", "target": "Decoupled _step_passive_pose_observation with 500 ms ROS TF/odom monotonic TTL" },
+    { "id": "NFR2.2", "status": "OK", "target": "Revision-cached zlib level-1 StreamedMapServer over non-blocking SOCK_STREAM" },
+    { "id": "NFR3.1", "status": "OK", "target": "0700 runtime_dir validation, flock lockfiles, and SO_PEERCRED UID verification" },
+    { "id": "NFR3.2", "status": "OK", "target": "In-process PhysicalRobotAdapter robot.psk/C3 UDP isolation and LOCALHOST DDS" },
+    { "id": "NFR3.3", "status": "OK", "target": "Fail-closed JSON finiteness, cell-value, frame-size caps, and CommandGate clamping" },
+    { "id": "NFR5.1", "status": "OK", "target": "100% Python stdlib IPC + existing rclpy/PyYAML offline boundary" },
+    { "id": "NFR7.1", "status": "OK", "target": "Zero new paid or non-permissive dependencies ($0 stdlib-only extension)" },
+    { "id": "NFR4.1", "status": "OK", "target": "4-peer slot cap with 1.0 s monotonic deadline eviction per Unix socket" },
+    { "id": "NFR4.2", "status": "OK", "target": "Shared revision-cached map bytes with memoryview streaming and immediate release" },
+    { "id": "NFR6.1", "status": "OK", "target": "Fail-first TDD with >= 90% branch coverage in ros2_ws/.coveragerc and ruff lint" },
+    { "id": "NFR6.2", "status": "OK", "target": "EMSGSIZE/malformed fault containment, disconnect C3 STOP, explicit clear_inhibit, and destroy_node cleanup" },
+    { "id": "NFR9.1", "status": "OK", "target": "Loopback/mock C3 fixtures keeping software checks distinct from physical commissioning" },
+    { "id": "NFR8.1", "status": "OK", "target": "Structured state/status freshness fields and secret-free adapter.event() transition logs" }
+  ]
+}

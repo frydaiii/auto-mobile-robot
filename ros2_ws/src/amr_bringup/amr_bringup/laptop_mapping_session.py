@@ -84,6 +84,7 @@ class SessionCoordinator:
 
         self._idempotency = RequestIdempotencyLog()
         self._session: MappingSession | None = None
+        self._session_origin: str = 'none'
         self._transition_generation = 0
         self._charging_token: ChargingInterruptionToken | None = None
         self._charging_intent_accepted = False
@@ -129,6 +130,24 @@ class SessionCoordinator:
     @property
     def has_pending_save(self) -> bool:
         return self._pending_save is not None
+
+    @property
+    def session_origin(self) -> str:
+        return self._session_origin
+
+    @property
+    def pose_valid(self) -> bool:
+        return self._pose_valid
+
+    @property
+    def can_resume(self) -> bool:
+        return (
+            self._session is not None
+            and self._session.mapId != 'none'
+            and self._session.phase == 'paused'
+            and self._session.faultReason is None
+            and self._pending_save is None
+        )
 
     def status(self) -> MappingSession:
         if self._session is None:
@@ -258,9 +277,11 @@ class SessionCoordinator:
         preserved_latch = bool(self._session and self._session.resumeRequired)
         self._rotate_generation()
         self._pending_save = None
-        self._backend.select_new_map(named.mapId)
+        now_ns = self._clock()
+        self._backend.select_new_map(named.mapId, observed_at_ns=now_ns)
         self._pose_valid = True
-        self._budget = CheckpointBudgetTracker(baseline_watermark_ns=self._clock())
+        self._budget = CheckpointBudgetTracker(baseline_watermark_ns=now_ns)
+        self._session_origin = 'created'
         self._session = MappingSession(
             sessionId=f'sess-{uuid4().hex[:10]}',
             mapId=named.mapId,
@@ -276,13 +297,19 @@ class SessionCoordinator:
             return CommandAcknowledgement(request.requestId, 'rejected', 'session active')
         try:
             named = self._store.select_map(request.mapSelector or '')
+            now_ns = self._clock()
             if named.currentVersionId is not None:
                 version = self._store.load_current(named.mapId)
-                self._backend.restore(named.mapId, version.occupancySnapshot, version.resumeState)
+                self._backend.restore(
+                    named.mapId,
+                    version.occupancySnapshot,
+                    version.resumeState,
+                    observed_at_ns=now_ns,
+                )
                 watermark = version.coveredThrough
             else:
-                self._backend.select_new_map(named.mapId)
-                watermark = self._clock()
+                self._backend.select_new_map(named.mapId, observed_at_ns=now_ns)
+                watermark = now_ns
         except (MapStoreError, ValueError) as exc:
             return CommandAcknowledgement(request.requestId, 'rejected', f'load-failed: {exc}')
         preserved_latch = bool(self._session and self._session.resumeRequired)
@@ -290,6 +317,7 @@ class SessionCoordinator:
         self._pending_save = None
         self._pose_valid = named.currentVersionId is None
         self._budget = CheckpointBudgetTracker(baseline_watermark_ns=watermark)
+        self._session_origin = 'selected'
         self._session = MappingSession(
             sessionId=f'sess-{uuid4().hex[:10]}',
             mapId=named.mapId,
@@ -520,6 +548,15 @@ class SessionCoordinator:
             return CommandAcknowledgement(request.requestId, 'rejected', 'no map selected')
         if request.chargingIntent and not self._charging_return_supported:
             return CommandAcknowledgement(request.requestId, 'rejected', 'charging return unsupported')
+        if request.command == 'pause' and not request.chargingIntent:
+            if self._session.phase in ('paused', 'saving', 'stopped', 'completed'):
+                return CommandAcknowledgement(request.requestId, 'accepted', self._session.phase)
+            if self._session.phase == 'faulted' and self._pending_save is None:
+                return CommandAcknowledgement(
+                    request.requestId,
+                    'rejected',
+                    self._session.faultReason or 'session faulted',
+                )
 
         # Revoke motion and rotate generation on the control path before any storage work.
         gen = self._rotate_generation()

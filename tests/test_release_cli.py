@@ -178,3 +178,79 @@ class ReleaseCliTest(unittest.TestCase):
         status, _, error = self.invoke(["verify", str(archive), str(evidence)])
         self.assertEqual(status, 1)
         self.assertIn("qualified C6 firmware: bootloader.bin", error)
+
+    def test_cli_validation_dirty_checkout_staging_and_smoke_helpers(self):
+        from scripts import amr_release
+
+        # Non-object JSON
+        self.inputs.write_text("[1, 2]", encoding="utf-8")
+        status, _, err = self.fixture_command()
+        self.assertEqual(status, 1)
+        self.assertIn("JSON object", err)
+        self.inputs.write_text(json.dumps(provider_records()), encoding="utf-8")
+
+        # Invalid version, reserved -fixture on prod, missing --input/--staging on fixture
+        status, _, err = self.invoke(["build", "--fixture", "--output", str(self.output), "--version", "bad"])
+        self.assertEqual(status, 1) and self.assertIn("major, minor, and patch", err)
+        status, _, err = self.invoke(["build", "--output", str(self.output), "--version", "1.2.3-fixture"])
+        self.assertEqual(status, 1) and self.assertIn("reserved for fixtures", err)
+        status, _, err = self.invoke(["build", "--fixture", "--output", str(self.output), "--version", "1.2.3"])
+        self.assertEqual(status, 1) and self.assertIn("requires --input and --staging", err)
+
+        # _require_clean_checkout clean vs dirty
+        with patch("scripts.amr_release.subprocess.check_output", side_effect=[REVISION + "\n", ""]):
+            amr_release._require_clean_checkout(REVISION)
+        with patch("scripts.amr_release.subprocess.check_output", side_effect=[REVISION + "\n", " M scripts/x.py\n"]):
+            with self.assertRaisesRegex(ValueError, "uncommitted"):
+                amr_release._require_clean_checkout(REVISION)
+
+        # _stage_qualified_checkout and smoke_installed_ros invoke subprocess with expected args
+        priv = self.root / "priv_stage"
+        priv.mkdir()
+        with patch("scripts.amr_release.subprocess.run") as run_mock:
+            staged = amr_release._stage_qualified_checkout(
+                priv, {n: b"bin" for n in FIRMWARE_FILES}
+            )
+            self.assertTrue(staged.as_posix().endswith("build/staging"))
+            self.assertIn("stage", run_mock.call_args.args[0])
+            amr_release.smoke_installed_ros(self.root)
+            self.assertIn("amr_web_gateway", run_mock.call_args.args[0][2])
+
+        # Verify catches mismatched evidence identity and missing qualification refs
+        status, _, err = self.fixture_command()
+        self.assertEqual(status, 0, err)
+        archive = self.final / "amr-1.2.3-fixture.tar.gz"
+        ev_path = self.final / "release-evidence.json"
+        ev = json.loads(ev_path.read_text())
+        bad_ev = dict(ev, version="9.9.9-fixture")
+        bad_ev_path = self.root / "bad-ev.json"
+        bad_ev_path.write_text(json.dumps(bad_ev), encoding="utf-8")
+        status, _, err = self.invoke(["verify", str(archive), str(bad_ev_path)])
+        self.assertEqual(status, 1)
+        self.assertIn("differs from the internal manifest", err)
+
+        # Production verify missing qualification object
+        firmware = {name: f"v {name}".encode() for name in FIRMWARE_FILES}
+        for name, data in firmware.items():
+            (self.stage / "firmware" / name).write_bytes(data)
+        hashes = {name: sha256(data).hexdigest() for name, data in firmware.items()}
+        refs = {"run": "r", "providers": {}, "reports": {}, "testFirst": "t"}
+        with patch("scripts.amr_release._require_clean_checkout"), patch(
+            "scripts.amr_release.fetch_qualification", return_value=(provider_records(), hashes, refs, firmware),
+        ), patch("scripts.amr_release._stage_qualified_checkout", return_value=self.stage):
+            status, _, err = self.invoke([
+                "build", "--output", str(self.output), "--version", "2.0.0",
+                "--revision", REVISION, "--run-id", "42", "--run-attempt", "2",
+            ])
+        self.assertEqual(status, 0, err)
+        p_arch = self.output / "amr-2.0.0/amr-2.0.0.tar.gz"
+        p_ev = self.output / "amr-2.0.0/release-evidence.json"
+        payload = json.loads(p_ev.read_text())
+        payload["qualification"] = {"run": "only"}
+        p_ev.write_text(json.dumps(payload), encoding="utf-8")
+        status, _, err = self.invoke(["verify", str(p_arch), str(p_ev)])
+        self.assertEqual(status, 1)
+        self.assertIn("qualification references are missing", err)
+        with self.assertRaisesRegex(ValueError, "missing qualified"):
+            amr_release._verify_qualified_firmware({"payloads": {}}, {})
+

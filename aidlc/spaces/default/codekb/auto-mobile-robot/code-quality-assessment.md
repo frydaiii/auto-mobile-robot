@@ -1,58 +1,39 @@
-# Code Quality and Readiness Assessment
+# Code Quality Assessment
 
-## Assessment Basis
+## Test Suite & Coverage
 
-Read-only analysis of the discovered hand-authored source, configuration, tests, runner, and documentation. No project build, test, runtime, hardware operation, or dependency audit ran. The ratings below are source judgments; they do not establish current execution success.
+- **Breadth & Structure**:
+  - **24 ROS/Application `pytest` modules** (`ros2_ws/src/amr_bringup/test/`): Cover pure domain logic, real `rclpy` node timers/subscriptions, Xacro-to-SDFormat validation, center-of-mass pitch stability, `SimulationProfile` Unix SEQPACKET peer-credential security, live Gazebo `actuator.sock` lease expiration (`<= 100 ms` stop after `SIGKILL`), `MapStore` crash recovery, `SessionCoordinator` checkpoint budgets, `Nav2PlannerClient` blocking/async replanning, `ExplorationPlanner` frontier clustering/blacklisting, scan-to-map relocalization, 100 m² live mapping & 2-hour endurance (`test_u2_laptop_mapping_live_acceptance.py`), and C3 UDP handshake/replay/flood/permission-window safety.
+  - **5 Root Python test modules** (`tests/`): Cover tamper-evident release archive packing/extraction (`test_release_archive.py`), C4–C6 qualification validation and GitHub redirect token stripping (`test_release_evidence.py`), release CLI atomic promotion (`test_release_cli.py`), relocated `run.sh` workspace execution (`test_run_skill.py`), and USB serial hardware diagnostics (`test_physical_hardware.py`).
+  - **3 C++17 Host `CTest` executables + Loopback Fixture** (`firmware/esp32_robot_controller/host/`): Verify C3 binary wire conformance (`wire_vector.txt`), out-of-order window renewal sequence fences (`u3_controller`), LD14 CRC/revolution assembly & MKE-M18 motor framing (`u3_acquisition`), and 2-hour loopback UDP endurance (`u3_robot_fixture`).
+- **Enforced Coverage Policy**: `ros2_ws/.coveragerc` enables branch coverage (`branch = True`) across `src/amr_bringup/amr_bringup` and `src/amr_bringup/launch` with a hard **`fail_under = 90`** gate executed on every push/PR in `scripts/amr_release_checks.sh quick`.
 
-## Positive Foundations
+## Linting, Formatting & CI/CD Rigor
 
-| Area | Source assessment | Evidence / practical limit |
-| --- | --- | --- |
-| Separation of concerns | Good | Pure command policy/conversions separate from ROS adapters; small source modules |
-| Naming and locality | Good | Three clear package responsibilities, conventional Python/C++ names, nearby tests |
-| Command bounds and expiry | Good for the configured local simulation | Finite/positive validation, proportional wheel limiting, monotonic freshness, steady timer; no independent hardware emergency stop |
-| Invalid feedback handling | Good within existing contracts | Encoder name/length/finiteness checks; missing native contacts withhold clear snapshots |
-| Test presence | Good for current Python/ROS baseline | Unit plus real ROS boundary and installed-asset/model tests; no current run or C++ coverage measurement |
-| Error diagnostics | Fair | Core invalid configuration raises clearly; YAML shape/path errors rely on generic exceptions; node construction occurs before the main cleanup try blocks |
-| Automation and reproducibility | Fair | Rebuild runner, documented install/coverage instructions; no version lock or CI definition found |
-| Documentation | Good with inconsistencies | Detailed assumptions and evidence boundaries; README ends with obsolete generic no-command wording despite instructions earlier |
+- **Automated Lint Gate (`.github/workflows/amr-release.yml` `lint` job)**:
+  - Enforces LF line endings and `#!` shebangs on `scripts/*.sh` (backed by `.gitattributes`).
+  - Runs `shellcheck scripts/*.sh`.
+  - Runs `ruff check` and `ruff format --check` across `scripts`, `tests`, and `ros2_ws/src/amr_bringup` (`ruff.toml`).
+  - Runs `clang-format --dry-run --Werror` across all C++ sources/headers in `ros2_ws/src/amr_simulation/src` and `firmware/esp32_robot_controller`.
+- **Supply-Chain & Security Hygiene**:
+  - GitHub Actions are pinned by full 40-char commit SHA (`persist-credentials: false`, least-privilege `contents: read`).
+  - `ros2-apt-source` `.deb` download in `amr_release_checks.sh` verifies an exact SHA-256 checksum (`sha256sum --check --strict`).
+  - `_GitHubRedirect` in `scripts/release_evidence.py` strips `Authorization` bearer headers on cross-origin HTTPS artifact storage redirects.
+  - Firmware zeroizes HMAC inner/outer SHA pads with `mbedtls_platform_zeroize` and enforces a compile-time `<= 64 KiB` static buffer budget (`endpoint.hpp:175`).
 
-## Existing Tests and Coverage Boundary
+## Documentation Quality
 
-Seven test modules under `ros2_ws/src/amr_bringup/test/` exercise command limits/startup/expiry/malformed values/time reversal; bumper freshness/release behavior; encoder quantization/reset and range infinities; real ROS message forwarding and shutdown paths; Xacro-to-SDF collision matching; launch configuration; and static model center-of-mass stability. `tests/test_run_skill.py` exercises relocated checkout paths/argument forwarding and invalid runner mode.
+- High-signal, evidence-oriented documentation in `README.md`, `ros2_ws/VALIDATION.md`, `docs/physical-robot-hardware.md`, `docs/release-packaging.md`, `firmware/esp32_robot_controller/C3-WIRE.md`, and `COMMISSIONING.md`.
+- Consistently distinguishes software fixture checks from supervised physical hardware measurements (`CommissioningRecord` `pending-physical-check`).
+- **Minor Documentation Drift Found**: `docs/release-packaging.md:64–66` still states that `ros2_ws/src/amr_bringup/test/test_u2_laptop_mapping_live_acceptance.py` is absent, whereas that acceptance suite now exists in the repository.
 
-`ros2_ws/.coveragerc` enables branch measurement and enforces a **90%** Python floor. Its source set includes all local application Python modules and launch code. It does not cover native C++, packaging, XML/YAML/RViz, or upstream code. Do not lower this existing floor to the workflow's general minimum.
+## Technical Debt & Architectural Hotspots for Upcoming Work
 
-Historical `ros2_ws/VALIDATION.md:10–31` reports 25 pytest cases, 95.35% Python statement/branch coverage, fresh simulated sensor/map streams, a measured near-60-RPM ceiling, and contact stopping in a 2026-11-17 headless run. Earlier smaller suites and 100% values in that same file are superseded for the extension. The historical plan reports two runner tests. These are attributed prior results, not independently reproduced here.
-
-## Material Gaps to the Approved Long-Term Mapping Outcome
-
-| Gap | Evidence in current source | Implication for later work |
-| --- | --- | --- |
-| Autonomous exploration/session completion | Single launch composes mapping and manual controls; no exploration component | Need new behavior and integrated evidence; no finished-area save/stop/report coordinator exists |
-| Continued map state | README exports/imports occupancy YAML/PGM only | Saved-map preservation does not prove restarting and extending the same SLAM state |
-| Dynamic-obstacle avoidance and persistent-map cleanliness | Bundled world contains static models; no filtering or navigation coordinator | Contact stopping is not proactive dynamic avoidance; map cleanup/preserved structure remains undemonstrated |
-| Automatic recovery after carrying | No recovery coordinator or pose-confidence gate | Successful global relocalization and stopped ambiguous recovery remain to be designed/implemented |
-| Physical acquisition and WiFi | README labels ESP32/laptop split a target; no firmware/transport implementation | Native Gazebo-to-ROS bridges cannot stand in for the selected sensor-through-ESP32 path |
-| Endurance/accuracy/operating envelope | Static 6 × 6 m room and historical pending checks | No evidence here for two-hour operation, up-to-100 m² behavior, repeated continuation, or 0.15 m wall alignment |
-
-These are implementation/evidence gaps, not permission to drop confirmed requirements or silently change the hardware arrangement.
-
-## Reliability and Integration Concerns
-
-- **No installed physical bumpers:** the owner clarified that no physical bumper switches or assembly are present for now (`README.md:95–103`); BOM 26–27 are future Stage 4 equipment. Existing bumper stopping is simulated. The unchanged `require_bumpers: true` defaults block motion if fresh publishers are absent; hardware-specific stopping/configuration must account for installed sensors during later bring-up. No alternative physical collision detection is established. See [motion-gate details](api-documentation.md#current-physical-bumper-availability).
-- **Historical upstream shutdown failures:** `VALIDATION.md:33–38,84–97` records ros_gz_bridge signal 11 on SIGINT and delayed Gazebo termination requiring SIGTERM. Those failures were not reproduced or resolved in this scan.
-- **Receipt-time assumptions:** bumper/command messages lack source-age enforcement here; future WiFi delivery, delayed/replayed telemetry and loss of link require separate contracts. Current source does not claim to solve them.
-- **Simulation fidelity:** ideal velocity drive, provisional encoder resolution and geometry/noise, planar ToF fan, simplified contacts, instantaneous idealized LiDAR with a temporary 3 m cap. No electrical, torque/load, sunlight/reflectivity or physical qualification can be inferred.
-- **Native plugin verification:** contact behavior has historical runtime evidence and conversion tests, but no direct native unit/coverage target was found.
-- **Single-instance integration:** global ROS topics and fixed model/world names can conflict across launches. The runner's prose asks to avoid duplicates; its Bash script does not itself supervise/lock instances.
-- **Configuration/entrypoint diagnostics:** YAML shape is assumed; node construction precedes cleanup try/finally. These are source-level review observations, not reproduced failures.
-- **Dependency reproducibility:** no lockfile or CI workflow found; exact installed versions and vulnerability status are unknown.
-
-## Static Debt Signals
-
-No TODO/FIXME/HACK, `noqa`, or coverage-ignore markers were found in the scanned project surface. No application Python import cycle was found. Small function/module sizes and explicit configuration help maintenance; missing markers do not cancel the feature and validation gaps above.
-
-## Recommended Handoff Focus
-
-Preserve existing topic/TF ownership, current 90% Python testing floor, pure helper tests, simulation assumptions, and physical evidence boundaries. Later requirements/design should settle continued-state persistence, dynamic-scene examples/criteria, bounded confidence-aware recovery, physical transport/stopping, and reproducible integrated acceptance. Recheck shutdown and actual current test results when execution is authorized in the corresponding work stage.
+1. **Physical Manual-Mode Lockout (`physical_robot_adapter.py:416–471`)**: `PhysicalMotionGate` hardcodes `mode = 'autonomous'` and `request_mode(mode)` rejects `'manual'`, while `PhysicalRobotAdapter.drive()` requires an active C3 `DRIVE_PERMISSION` window (`self._window != ZERO_ID`). Supporting supervised web-based `manual` driving and stationary `manual <-> autonomous` switching on the physical robot requires extending `PhysicalMotionGate` and `physical_mapping_node.py` without weakening C3's 250 ms watchdog or 2000 ms permission window.
+2. **Three Coexisting Simulation Launch Paths & Legacy Runner (`launch/*.launch.py`, `run.sh`)**: `mapping.launch.py` (Stage 1 `CommandGate` + `teleop_twist_keyboard`), `simulation_profiles.launch.py` (`SimulationProfile`), and `laptop_mapping.launch.py` (`with_sim:=true`) overlap; `README.md` and `.agents/skills/run-amr-project/scripts/run.sh` (tested by `tests/test_run_skill.py`) still point to `mapping.launch.py` + `teleop_twist_keyboard`.
+3. **Split Control vs. Visualization IPC & Missing Grid Origin in Visualization Snapshot**:
+   - In simulation, manual drive and mode switching live on `SimulationProfile`'s `operator.sock`, whereas session state and `visualization_snapshot()` live on `LaptopMappingService`'s `laptop_operator.sock` / `laptop_status.sock`.
+   - `LaptopMappingService.visualization_snapshot()` (`laptop_mapping_node.py:424–448`) returns `width`, `height`, `resolution`, `occupancy`, and world-frame `pose`, but omits `origin` (`(origin_x, origin_y)` from `OccupancyGrid`), which a map canvas needs to project world-frame `(pose.x, pose.y)` onto grid pixel coordinates accurately when `origin != (0.0, 0.0)`.
+4. **Strict Release Archive Allowlist (`scripts/release_archive.py:16–78`)**: `_allowed()` and `ROS_COMMANDS` reject any file path or extension not explicitly listed (such as web UI `.html`, `.js`, `.css`, `.svg`, or new console scripts), so release packaging rules must be updated in lockstep with new web UI assets or executables.
+5. **Dual C++ Formatting Styles**: Root `.clang-format` uses 4-space LLVM style (applied to `firmware/`), whereas `ros2_ws/src/amr_simulation/.clang-format` uses 2-space Google-derived style (applied to `amr_simulation/src/`). Contributors must format C++ files from their respective directory context so CI `clang-format --dry-run --Werror` passes.
+6. **Simulation vs. Physical Wheel Track Defaults**: `config/hardware.yaml` and `OdometryPoseTracker` default to `wheel_separation = 0.220 m`, while the assembled 2WD robot measures `160 mm` (`0.160 m` in `sdkconfig.physical-bench`).

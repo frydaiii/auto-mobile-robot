@@ -37,7 +37,14 @@ build_release_ros() (
     local_install="$1"
     source_checkout="$(mktemp -d "$work/.source-XXXXXXXX")"
     trap 'rm -rf -- "$source_checkout"' EXIT
-    git archive HEAD ros2_ws/src | tar -xf - -C "$source_checkout"
+    git archive HEAD ros2_ws/src web-control-ui | tar -xf - -C "$source_checkout"
+    if [[ -f "$source_checkout/web-control-ui/scripts/build.mjs" ]]; then
+        command -v node >/dev/null || fail "node is required to build web-control-ui release assets"
+        node "$source_checkout/web-control-ui/scripts/build.mjs"
+        mkdir -p "$source_checkout/ros2_ws/src/amr_bringup/web_static"
+        cp -f "$source_checkout/web-control-ui/dist/"{index.html,styles.css,app.js,asset-manifest.json} \
+            "$source_checkout/ros2_ws/src/amr_bringup/web_static/"
+    fi
     source_root="$source_checkout/ros2_ws/src"
     work="$source_checkout"
     build_ros "$local_install"
@@ -57,7 +64,140 @@ build_host() {
     cmake --build "$firmware/build/host"
     ctest --test-dir "$firmware/build/host" --output-on-failure \
         --output-junit "$reports/firmware-host.xml" \
-        --no-tests=error -R '^u3_(codec|controller|acquisition)$'
+        --no-tests=error -R '^u3_(codec|controller|acquisition|endpoint)$'
+}
+
+web_ui_tests() {
+    command -v node >/dev/null || fail "node is required to build, lint, and test web-control-ui"
+    node "$repo/web-control-ui/scripts/build.mjs"
+    node "$repo/web-control-ui/scripts/lint.mjs"
+    node "$repo/web-control-ui/scripts/test.mjs"
+    mkdir -p "$repo/ros2_ws/src/amr_bringup/web_static"
+    cp -f "$repo/web-control-ui/dist/"{index.html,styles.css,app.js,asset-manifest.json} \
+        "$repo/ros2_ws/src/amr_bringup/web_static/"
+}
+
+cpp_coverage() {
+    local fw_cov="$work/cpp-cov/firmware"
+    local sim_cov="$work/cpp-cov/amr_simulation"
+    rm -rf -- "$fw_cov" "$sim_cov"
+    cmake -S "$firmware/host" -B "$fw_cov" -DCMAKE_CXX_FLAGS="--coverage -O0"
+    cmake --build "$fw_cov"
+    ctest --test-dir "$fw_cov" --output-on-failure --no-tests=error \
+        -R '^u3_(codec|controller|acquisition|endpoint)$'
+    cmake -S "$repo/ros2_ws/src/amr_simulation/test" -B "$sim_cov" -DCMAKE_CXX_FLAGS="--coverage -O0"
+    cmake --build "$sim_cov"
+    ctest --test-dir "$sim_cov" --output-on-failure --no-tests=error -R '^u4_amr_simulation$'
+    python3 -c '
+import glob, json, os, subprocess, sys
+from pathlib import Path
+
+fw_dir, sim_dir, report_path = sys.argv[1:]
+
+def measure(build_dir, needle, label):
+    by_file = {}
+    for gcno in sorted(glob.glob(f"{build_dir}/CMakeFiles/*.dir/*.gcno")):
+        if "robot_fixture" in gcno:
+            continue
+        out = subprocess.check_output(["gcov", "-t", "--json-format", gcno], text=True, cwd=build_dir)
+        for line in out.splitlines():
+            if not line.strip().startswith("{"):
+                continue
+            data = json.loads(line)
+            for item in data.get("files", []):
+                if needle not in item["file"]:
+                    continue
+                slot = by_file.setdefault(item["file"], {})
+                for ln in item.get("lines", []):
+                    num = ln["line_number"]
+                    slot[num] = slot.get(num, 0) + ln["count"]
+    files = {}
+    tot = cov = 0
+    for name, lines in sorted(by_file.items()):
+        c = sum(1 for v in lines.values() if v > 0)
+        t = len(lines)
+        tot += t
+        cov += c
+        files[os.path.basename(name)] = {"covered": c, "total": t, "percent": round(100.0 * c / t, 2) if t else 0.0}
+        print(f"[{label}] {os.path.basename(name):22s} {c:3d}/{t:3d} ({100.0 * c / t:5.1f}%)")
+    pct = round(100.0 * cov / tot, 2) if tot else 0.0
+    print(f"[{label}] TOTAL                  {cov:3d}/{tot:3d} ({pct:5.2f}%)")
+    return {"covered": cov, "total": tot, "percent": pct, "files": files}
+
+summary = {
+    "firmware": measure(fw_dir, "firmware/esp32_robot_controller/core/", "firmware"),
+    "amr_simulation": measure(sim_dir, "amr_simulation/include/amr_simulation/", "amr_simulation"),
+}
+Path(report_path).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+for key, item in summary.items():
+    pct_val = item["percent"]
+    if item["total"] == 0 or pct_val < 90.0:
+        sys.exit(f"C++ {key} coverage {pct_val}% is below 90.0%")
+' "$fw_cov" "$sim_cov" "$reports/cpp-coverage.json"
+}
+
+web_offline_smoke() {
+    local install="$1"
+    local smoke_script
+    smoke_script='
+import json, os, socket, subprocess, sys, tempfile, time, urllib.request
+from pathlib import Path
+
+prefix, report_path, isolated = sys.argv[1:]
+static_dir = Path(prefix) / "share/amr_bringup/web_static"
+assert (static_dir / "index.html").is_file(), "missing staged index.html"
+assert (static_dir / "asset-manifest.json").is_file(), "missing staged asset-manifest.json"
+with socket.socket() as probe:
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+with tempfile.TemporaryDirectory() as rt:
+    os.chmod(rt, 0o700)
+    proc = subprocess.Popen(
+        [str(Path(prefix) / "lib/amr_bringup/amr_web_gateway"),
+         "--host", "127.0.0.1", "--port", str(port), "--profile", "simulation",
+         "--runtime-dir", rt, "--static-dir", str(static_dir)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        deadline = time.monotonic() + 5.0
+        while True:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1.0) as resp:
+                    assert resp.status == 200
+                    assert resp.headers.get("Content-Security-Policy") == "default-src '\''self'\''"
+                    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+                    body = resp.read().decode("utf-8")
+                    assert "AMR" in body
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/health", timeout=1.0) as resp:
+                    assert resp.status == 200
+                    assert resp.headers.get("Cache-Control") == "no-store"
+                    health = json.loads(resp.read().decode("utf-8"))
+                    assert health["apiVersion"] == "1.0.0" and health["staticAssetsReady"] is True
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+    finally:
+        proc.terminate()
+        stdout_text, _ = proc.communicate(timeout=5)
+        assert proc.returncode == 0, f"gateway exited with {proc.returncode}"
+        assert f"http://localhost:{port}/" in stdout_text
+Path(report_path).write_text(
+    json.dumps({"passed": True, "networkNamespaceIsolated": isolated == "true", "port": port}, indent=2) + "\n",
+    encoding="utf-8",
+)
+print(f"Offline web gateway smoke OK (unshare_net={isolated}, port={port})")
+'
+    if unshare --user --map-root-user --net true 2>/dev/null; then
+        unshare --user --map-root-user --net bash -ec 'ip link set lo up; exec "$@"' \
+            amr-web-smoke python3 -c "$smoke_script" "$install" "$reports/web-smoke.json" "true"
+    elif [[ "${AMR_REQUIRE_UNSHARE:-0}" == "1" ]]; then
+        fail "AMR_REQUIRE_UNSHARE=1 but unprivileged network namespaces are unavailable"
+    else
+        printf 'AMR release checks: unshare --net unavailable on this host; running loopback-only offline smoke\n'
+        python3 -c "$smoke_script" "$install" "$reports/web-smoke.json" "false"
+    fi
 }
 
 coverage() (
@@ -72,18 +212,28 @@ coverage() (
 )
 
 repo_tests() {
+    local cov_file="$work/.coverage-scripts"
+    rm -f -- "$cov_file"
     python3 -c '
 import json, sys, unittest
 from pathlib import Path
+import coverage
 
+report_path, cov_file = sys.argv[1:]
+cov = coverage.Coverage(data_file=cov_file, branch=True, source=["scripts"])
+cov.start()
 result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
+cov.stop()
+cov.save()
 summary = {
     "tests": result.testsRun, "failures": len(result.failures), "errors": len(result.errors),
     "skipped": len(result.skipped), "passed": result.wasSuccessful(),
 }
-Path(sys.argv[1]).write_text(json.dumps(summary) + "\n", encoding="utf-8")
+Path(report_path).write_text(json.dumps(summary) + "\n", encoding="utf-8")
 sys.exit(not result.wasSuccessful())
-' "$reports/repository-tests.json"
+' "$reports/repository-tests.json" "$cov_file"
+    python3 -m coverage json --data-file="$cov_file" -o "$reports/scripts-coverage.json"
+    python3 -m coverage report --data-file="$cov_file" --fail-under=90
 }
 
 write_status() {
@@ -188,7 +338,7 @@ install_ros() {
         ros-lyrical-desktop ros-lyrical-ros-gz ros-lyrical-slam-toolbox \
         ros-lyrical-teleop-twist-keyboard ros-lyrical-nav2-map-server ros-lyrical-xacro \
         python3-colcon-common-extensions python3-pytest python3-coverage \
-        cmake g++ libssl-dev libegl-mesa0 mesa-vulkan-drivers
+        cmake g++ libssl-dev libegl-mesa0 mesa-vulkan-drivers nodejs
 }
 
 case "${1:-}" in
@@ -210,7 +360,9 @@ case "$1" in
         ;;
     quick)
         repo_tests
+        web_ui_tests
         build_host
+        cpp_coverage
         build_ros "$work/ros" --symlink-install
         test_status=0
         colcon --log-base "$work/log" test --base-paths ros2_ws/src \
@@ -224,6 +376,7 @@ case "$1" in
         fi
         colcon test-result --test-result-base "$work/build" --verbose
         coverage
+        web_offline_smoke "$work/ros"
         ;;
     c4)
         build_ros "$work/ros" --symlink-install

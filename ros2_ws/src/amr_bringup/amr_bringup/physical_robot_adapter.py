@@ -10,14 +10,17 @@ from math import pi
 from struct import Struct, error as StructError
 from time import monotonic_ns
 
+from .command_gate import CommandGate
 from .physical_link import (
     ACK, DRIVE, DRIVE_PERMISSION, HEALTH, OBSERVATION, STOP, ClientHandshake,
     Kind, ProtocolError, ZERO_ID, decode, encode, inspect,
 )
 from .simulation_adapter import (
-    REQUIRED_FRAMES, Imu, Lidar, Observation, RobotObservations, StreamHealth, WheelFeedback,
+    REQUIRED_FRAMES, Imu, Lidar, Observation, RobotObservations, StreamHealth, WheelFeedback, finite,
 )
-from .simulation_mode_gate import FaultEvent, SimulationModeGate, ZERO
+from .simulation_mode_gate import (
+    FaultEvent, ModeDriveAdmission, MotionAuthorization, STATIONARY_RAD_S, SimulationModeGate, ZERO,
+)
 
 MS = 1_000_000
 STARTUP_NS = 5000 * MS
@@ -26,6 +29,7 @@ HEARTBEAT_NS = 300 * MS
 WINDOW_NS = 2000 * MS
 RENEWAL_NS = 500 * MS
 DRIVE_NS = 250 * MS
+MANUAL_LOCAL_LEASE_NS = 180 * MS
 STREAMS = tuple(REQUIRED_FRAMES)
 FRESH_NS = dict(zip(STREAMS, (500 * MS, 200 * MS, 200 * MS)))
 PAYLOADS = (Struct('!IBB180H'), Struct('!4f'), Struct('!6f'))
@@ -420,9 +424,209 @@ class PhysicalMotionGate(SimulationModeGate):
         super().__init__(adapter, clock=clock)
         self.mode = 'autonomous'
         self._ever_ready = False
+        self._manual_limiter = CommandGate(require_bumpers=False)
+        self._manual_auth_counter = 0
+        self._manual_local_deadline_ns = 0
+        self._manual_waiting = False
 
     def request_mode(self, mode):
-        return mode == 'autonomous'
+        now = self._clock()
+        self.advance(now)
+        if mode not in ('autonomous', 'manual'):
+            return False
+        if mode == self.mode and self._state != 'switch_failed':
+            return True
+        if (
+            not self.observations.connected
+            or not self.observations.required_fresh(now)
+            or self.observations.waiting_for_permission
+            or bool(self.observations.controller_fault)
+            or self._state == 'inhibited'
+            or (self._fault is not None and not self._is_benign_startup_fault())
+        ):
+            return False
+        accepted = super().request_mode(mode)
+        if accepted:
+            self.observations.event('mode switch requested', now, targetMode=mode, gateEpoch=self.epoch)
+        return accepted
+
+    def confirm_stationary(self, sample):
+        accepted = super().confirm_stationary(sample)
+        if accepted:
+            if self.mode == 'manual' and self._is_benign_startup_fault():
+                self._fault = None
+                self._pending = None
+            self._manual_local_deadline_ns = 0
+            self._manual_waiting = False
+            self.observations.event(
+                'mode switch confirmed', self._clock(),
+                mode=self.mode, gateEpoch=self.epoch, generation=self.generation,
+            )
+        return accepted
+
+    def clear_inhibit(self) -> bool:
+        """Explicit stationary recovery from transient physical inhibit (never auto-clears)."""
+        now = self._clock()
+        if (
+            not self.observations.connected
+            or bool(self.observations.controller_fault)
+            or not self.observations.required_fresh(now)
+        ):
+            return False
+        if (
+            self._state not in ('inhibited', 'switch_failed')
+            and self._fault is None
+            and self._input_problem is None
+        ):
+            return True
+        wheel_h = self.observations.health(now)['wheel_feedback']
+        if wheel_h.status != 'fresh' or wheel_h.sample is None:
+            return False
+        if max(abs(wheel_h.sample.payload.left_velocity),
+               abs(wheel_h.sample.payload.right_velocity)) > STATIONARY_RAD_S:
+            return False
+        self.stop()
+        self._fault = None
+        self._pending = None
+        self._input_problem = None
+        self._switch = None
+        self.generation += 1
+        self._sequence = -1
+        self._state = 'stopped'
+        self.observations.event(
+            'inhibit cleared', now, mode=self.mode, gateEpoch=self.epoch, generation=self.generation,
+        )
+        return True
+
+    def admit_manual_drive(
+        self,
+        *,
+        seq: int,
+        linear_mps: float,
+        angular_radps: float,
+        lease_duration_ms: int = 180,
+        session_id: str | None = None,
+        gate_epoch: str | None = None,
+        mode_generation: int | None = None,
+    ) -> dict:
+        """Clamps manual velocity via CommandGate and drives C3 with 250ms DRIVE / <=180ms local STOP."""
+        now = self._clock()
+        self.advance(now)
+        if self.mode != 'manual':
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': 'not in manual mode',
+            }
+        if (
+            self._state not in ('stopped', 'forwarding')
+            or self._fault is not None
+            or not self.observations.connected
+            or not self.observations.required_fresh(now)
+        ):
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0,
+                'reason': self._fault.cause if self._fault is not None else 'hardware inhibited',
+            }
+        if (
+            (gate_epoch is not None and gate_epoch != self.epoch)
+            or (
+                mode_generation is not None
+                and (type(mode_generation) is not int or mode_generation != self.generation)
+            )
+            or type(seq) is not int
+            or seq <= self._sequence
+            or type(lease_duration_ms) is not int
+            or not (50 <= lease_duration_ms <= 300)
+            or not finite(linear_mps)
+            or not finite(angular_radps)
+        ):
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': 'invalid drive parameters or stale fencing',
+            }
+        now_sec = now / 1e9
+        self._manual_limiter.receive(float(linear_mps), float(angular_radps), now_sec)
+        clamped_lin, clamped_ang = self._manual_limiter.output(now_sec)
+        if clamped_lin == 0.0 and clamped_ang == 0.0:
+            self._sequence = seq
+            self.stop()
+            return {
+                'ok': True, 'accepted': True,
+                'clampedLinearMps': 0.0, 'clampedAngularRadps': 0.0, 'reason': None,
+            }
+
+        local_expiry = now + min(lease_duration_ms * MS, MANUAL_LOCAL_LEASE_NS)
+        if self._authorization is None:
+            self._manual_auth_counter += 1
+            sid = (
+                session_id
+                if (isinstance(session_id, str) and session_id and session_id != 'none')
+                else 'manual-operator'
+            )
+            auth_id = f'manual-{self.generation}-{self._manual_auth_counter}'
+            auth = MotionAuthorization(sid, auth_id, self.epoch, self.generation, True, now + WINDOW_NS)
+            if not self.observations.request_authority(auth):
+                return {
+                    'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                    'clampedAngularRadps': 0.0, 'reason': 'controller disconnected',
+                }
+            self._authorization = auth
+            self._manual_local_deadline_ns = local_expiry
+            self._manual_waiting = True
+            self._sequence = seq
+            return {
+                'ok': True, 'accepted': True,
+                'clampedLinearMps': clamped_lin, 'clampedAngularRadps': clamped_ang,
+                'reason': 'waiting_for_permission',
+            }
+
+        if self.observations.waiting_for_permission:
+            self._manual_local_deadline_ns = local_expiry
+            self._manual_waiting = True
+            self._sequence = seq
+            return {
+                'ok': True, 'accepted': True,
+                'clampedLinearMps': clamped_lin, 'clampedAngularRadps': clamped_ang,
+                'reason': 'waiting_for_permission',
+            }
+
+        # Renew local authorization timestamp so advance() does not expire a healthy manual hold.
+        self._authorization = MotionAuthorization(
+            self._authorization.session_id,
+            self._authorization.authorization_id,
+            self.epoch,
+            self.generation,
+            True,
+            now + WINDOW_NS,
+        )
+        wire_cmd = ModeDriveAdmission(
+            gate_epoch=self.epoch,
+            mode_generation=self.generation,
+            source_mode='manual',
+            sequence=seq,
+            valid_until_ns=now + DRIVE_NS,
+            linear=clamped_lin,
+            angular=clamped_ang,
+            session_id=self._authorization.session_id,
+            authorization_id=self._authorization.authorization_id,
+        )
+        if not self.observations.drive(wire_cmd, now):
+            return {
+                'ok': True, 'accepted': False, 'clampedLinearMps': 0.0,
+                'clampedAngularRadps': 0.0, 'reason': 'controller drive rejected',
+            }
+        self._sequence = seq
+        self._drive = (clamped_lin, clamped_ang)
+        self._drive_deadline_ns = local_expiry
+        self._manual_local_deadline_ns = local_expiry
+        self._manual_waiting = False
+        self._state = 'forwarding'
+        return {
+            'ok': True, 'accepted': True,
+            'clampedLinearMps': clamped_lin, 'clampedAngularRadps': clamped_ang,
+            'reason': None,
+        }
 
     def _check_inputs(self, now):
         self._ever_ready = self._ever_ready or self.observations.required_fresh(now)
@@ -471,11 +675,26 @@ class PhysicalMotionGate(SimulationModeGate):
 
     def advance(self, now=None):
         now = self._clock() if now is None else now
+        if (
+            self.mode == 'manual'
+            and self._manual_local_deadline_ns > 0
+            and now >= self._manual_local_deadline_ns
+        ):
+            self.observations.event(
+                'manual drive lease expired', now, gateEpoch=self.epoch, generation=self.generation,
+            )
+            self.stop()
         super().advance(now)
+        if self.mode == 'manual':
+            self._check_inputs(now)
         if self._authorization is not None:
             self.observations.maintain_authority(now)
 
     def stop(self):
+        self._manual_local_deadline_ns = 0
+        self._manual_waiting = False
+        if self.mode == 'manual':
+            self._authorization = None
         super().stop()
         self.observations.revoke()
 

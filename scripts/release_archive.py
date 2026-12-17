@@ -14,7 +14,7 @@ MANIFEST = "release-manifest.json"
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?"
 ROS_PACKAGES = ("amr_bringup", "amr_description", "amr_simulation")
 ROS_COMMANDS = {
-    "command_gate", "hardware_feedback", "laptop_mapping", "laptop_mapping_operator",
+    "amr_web_gateway", "command_gate", "hardware_feedback", "laptop_mapping", "laptop_mapping_operator",
     "physical_mapping", "simulation_profile", "simulation_operator",
 }
 FIXED_PAYLOADS = {
@@ -23,6 +23,9 @@ FIXED_PAYLOADS = {
 }
 REQUIRED_PAYLOADS = FIXED_PAYLOADS | {
     "ros/setup.bash", "ros/lib/amr_bringup/simulation_profile", "ros/lib/amr_bringup/physical_mapping",
+    "ros/lib/amr_bringup/amr_web_gateway",
+    "ros/share/amr_bringup/web_static/index.html",
+    "ros/share/amr_bringup/web_static/asset-manifest.json",
 }
 
 
@@ -42,7 +45,7 @@ def _allowed(name):
         return name.removeprefix("ros/lib/amr_bringup/") in ROS_COMMANDS
     if re.fullmatch(r"ros/lib/libamr_(?:mode_profile|bumper_state)\.so(?:\.[0-9]+)*", name):
         return True
-    if re.fullmatch(r"ros/lib/python3\.[0-9]+/site-packages/amr_bringup/[A-Za-z0-9_]+\.py", name):
+    if re.fullmatch(r"ros/lib/python3\.[0-9]+/site-packages/amr_bringup/(?:web_control/)?[A-Za-z0-9_]+\.py", name):
         return True
     if re.fullmatch(r"ros/lib/python3\.[0-9]+/site-packages/config/laptop_mapping\.yaml", name):
         return True
@@ -68,6 +71,8 @@ def _allowed(name):
     if re.fullmatch(r"cmake/[A-Za-z0-9_.-]+\.cmake", remainder):
         return True
     if re.fullmatch(r"(?:launch|urdf|worlds|meshes)/[A-Za-z0-9_.-]+\.(?:launch\.py|xacro|urdf|sdf|stl|dae)", remainder):
+        return True
+    if parts[2] == "amr_bringup" and re.fullmatch(r"web_static/[A-Za-z0-9_.-]+", remainder):
         return True
     return remainder in {
         "config/bridge.yaml", "config/hardware.yaml", "config/laptop_mapping.yaml",

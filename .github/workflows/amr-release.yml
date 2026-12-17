@@ -23,7 +23,7 @@ jobs:
       - name: Install lint and formatting tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck clang-format python3-pip
+          sudo apt-get install -y --no-install-recommends shellcheck clang-format python3-pip nodejs
           python3 -m pip install --break-system-packages ruff
       - name: Enforce LF line endings and shebangs on shell scripts
         run: |
@@ -48,10 +48,15 @@ jobs:
           ruff format --check scripts tests ros2_ws/src/amr_bringup
       - name: Run clang-format check on C++ sources
         run: |
-          find ros2_ws/src/amr_simulation/src firmware/esp32_robot_controller \
+          find ros2_ws/src/amr_simulation/src ros2_ws/src/amr_simulation/include \
+            ros2_ws/src/amr_simulation/test firmware/esp32_robot_controller \
             -path '*/build/*' -prune -o \
             -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.cc' -o -name '*.h' \) -print0 \
             | xargs -0 -r clang-format --dry-run --Werror
+      - name: Build and lint offline web-control-ui bundle
+        run: |
+          node web-control-ui/scripts/build.mjs
+          node web-control-ui/scripts/lint.mjs
 
   quick:
     runs-on: ubuntu-26.04

@@ -157,17 +157,37 @@ class SlamToolboxBackendAdapter:
         self._map_id: str | None = None
         self._live_map_id: str | None = None
         self._origin: tuple[float, float] = (0.0, 0.0)
+        self._origin_yaw: float = 0.0
         self._cells: list[int] = []
         self._pose: PoseEstimate | None = None
         self._observation_time: int | None = None
+        self._revision: int = 0
+        self._map_updated_ns: int = 0
 
-    def select_new_map(self, map_id: str, origin: tuple[float, float] = (0.0, 0.0)) -> None:
+    @property
+    def map_revision(self) -> int:
+        return self._revision
+
+    @property
+    def map_updated_ns(self) -> int:
+        return self._map_updated_ns
+
+    def select_new_map(
+        self,
+        map_id: str,
+        origin: tuple[float, float] = (0.0, 0.0),
+        origin_yaw: float = 0.0,
+        observed_at_ns: int = 0,
+    ) -> None:
         self._map_id = map_id
         self._live_map_id = f'live-{uuid4().hex[:10]}'
         self._origin = origin
+        self._origin_yaw = float(origin_yaw)
         self._cells = [-1] * (self._width * self._height)
         self._pose = None
         self._observation_time = None
+        self._revision += 1
+        self._map_updated_ns = max(0, int(observed_at_ns))
 
     def _require_selected(self, map_id: str) -> None:
         if self._map_id != map_id:
@@ -185,14 +205,24 @@ class SlamToolboxBackendAdapter:
         self._require_selected(map_id)
         if not pose.valid:
             raise ValueError('cannot update persistent occupancy with invalid pose')
+        changed = False
         for cx, cy in free_cells:
             if 0 <= cx < self._width and 0 <= cy < self._height:
-                self._cells[cy * self._width + cx] = 0
+                idx = cy * self._width + cx
+                if self._cells[idx] != 0:
+                    self._cells[idx] = 0
+                    changed = True
         for cx, cy in occupied_cells:
             if 0 <= cx < self._width and 0 <= cy < self._height:
-                self._cells[cy * self._width + cx] = 100
+                idx = cy * self._width + cx
+                if self._cells[idx] != 100:
+                    self._cells[idx] = 100
+                    changed = True
         self._pose = pose
         self._observation_time = observed_at_ns
+        if changed:
+            self._revision += 1
+            self._map_updated_ns = observed_at_ns
 
     def ingest_lidar_scan(
         self,
@@ -247,10 +277,13 @@ class SlamToolboxBackendAdapter:
         self._resolution = grid.resolution
         self._frame_id = grid.frame_id
         self._origin = grid.origin
+        self._origin_yaw = grid.origin_yaw
         self._cells = list(grid.cells)
         if pose is not None:
             self._pose = pose
         self._observation_time = observed_at_ns
+        self._revision += 1
+        self._map_updated_ns = observed_at_ns
 
     def live_map(self, map_id: str) -> LiveMap:
         self._require_selected(map_id)
@@ -262,6 +295,7 @@ class SlamToolboxBackendAdapter:
             resolution=self._resolution,
             origin=self._origin,
             cells=tuple(self._cells),
+            origin_yaw=self._origin_yaw,
         )
         return LiveMap(
             liveMapId=self._live_map_id or f'live-{map_id}',
@@ -293,7 +327,13 @@ class SlamToolboxBackendAdapter:
         )
         return live.occupancy, state
 
-    def restore(self, map_id: str, occupancy: OccupancyGrid, resume_state: ResumeState) -> None:
+    def restore(
+        self,
+        map_id: str,
+        occupancy: OccupancyGrid,
+        resume_state: ResumeState,
+        observed_at_ns: int = 0,
+    ) -> None:
         if occupancy.map_id != map_id or resume_state.map_id != map_id:
             raise ValueError('restore pair does not match map_id')
         stale_occupied = resume_state.payload.get('occupied_cells', [])
@@ -309,6 +349,9 @@ class SlamToolboxBackendAdapter:
         self._resolution = occupancy.resolution
         self._frame_id = occupancy.frame_id
         self._origin = occupancy.origin
+        self._origin_yaw = occupancy.origin_yaw
         self._cells = list(occupancy.cells)
         self._pose = None
         self._observation_time = None
+        self._revision += 1
+        self._map_updated_ns = max(0, int(observed_at_ns))

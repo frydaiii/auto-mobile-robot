@@ -58,11 +58,19 @@
 <!-- Format: - NEVER [behavior] (affirmed [date]) -->
 <!-- Example: - NEVER throw exceptions across service layer boundaries (affirmed 2026-05-17) -->
 
+- NEVER load external CDN, cloud, or internet assets at runtime in robot or operator UI software (affirmed 2026-12-17)
+
+- NEVER treat software or simulation pass results as proof of physical robot hardware commissioning readiness (affirmed 2026-12-17)
+
 ## Mandated
 
 <!-- Populated by practices-discovery affirmation gate. -->
 <!-- Format: - ALWAYS [behavior] (affirmed [date]) -->
 <!-- Example: - ALWAYS use Result<T,E> for fallible operations in service layer (affirmed 2026-05-17) -->
+
+- ALWAYS enforce at least 90% automated test coverage across the entire codebase (including Python, frontend JavaScript/TypeScript, and C++ components, not just Python code) (affirmed 2026-12-17)
+
+- ALWAYS keep scripts/release_archive.py payload allowlists and offline release smoke checks in sync whenever adding packaged runtime entry points or assets (affirmed 2026-12-17)
 
 ## Corrections
 

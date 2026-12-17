@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "stage": "code-generation",
+  "unit": "u2-web-control-gateway",
+  "writes": [
+    { "path": "ros2_ws/src/amr_bringup/setup.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/web_control/__init__.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/web_control/ipc_clients.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/web_control/projector.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/web_control/coordinator.py" },
+    { "path": "ros2_ws/src/amr_bringup/amr_bringup/web_control/server.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_web_control_ipc.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_web_control_projector.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_web_control_coordinator.py" },
+    { "path": "ros2_ws/src/amr_bringup/test/test_u2_web_control_server.py" }
+  ]
+}

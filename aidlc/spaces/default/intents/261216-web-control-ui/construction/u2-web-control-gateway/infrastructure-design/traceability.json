@@ -1,0 +1,25 @@
+{
+  "stage": "infrastructure-design",
+  "unit": "u2-web-control-gateway",
+  "upstream_ids": [
+    "NFR1.1", "NFR1.2", "NFR2.1", "NFR2.2",
+    "NFR3.1", "NFR3.2", "NFR3.3",
+    "NFR4.1", "NFR4.2",
+    "NFR5.1", "NFR5.2", "NFR9.1", "NFR8.1"
+  ],
+  "coverage": [
+    { "id": "NFR1.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR1.2", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR2.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR2.2", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.2", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR3.3", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR4.1", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR4.2", "status": "OK", "target": "infrastructure-specification.md" },
+    { "id": "NFR5.1", "status": "OK", "target": "cicd-pipeline.md" },
+    { "id": "NFR5.2", "status": "OK", "target": "cicd-pipeline.md" },
+    { "id": "NFR9.1", "status": "OK", "target": "cicd-pipeline.md" },
+    { "id": "NFR8.1", "status": "OK", "target": "monitoring-design.md" }
+  ]
+}
