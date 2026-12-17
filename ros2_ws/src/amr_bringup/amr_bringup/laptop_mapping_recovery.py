@@ -81,7 +81,7 @@ def match_scan_to_map(
     if not pts or nonparallel < MIN_NONPARALLEL_WALL_SEGMENTS:
         return RecoveryScanEvidence(stationary=stationary, nonparallel_wall_segments=nonparallel, clusters=())
 
-    w, h, res = grid.width, grid.height, grid.resolution
+    w, _h, res = grid.width, grid.height, grid.resolution
     ox, oy = grid.origin
     occ: set[tuple[int, int]] = set()
     free: list[tuple[int, int]] = []

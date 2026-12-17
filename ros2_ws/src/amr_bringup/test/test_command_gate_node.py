@@ -69,7 +69,7 @@ def test_ros_gate_expires_without_sim_clock_and_recovers():
         bumper_states['center'] = False
         # Wait for a clear feedback callback, then require a new command.
         cleared = []
-        clear_subscription = peer.create_subscription(
+        _clear_subscription = peer.create_subscription(
             Bool, '/bumper/center', lambda m: cleared.append(not m.data), 10)
         until(lambda: bool(cleared) and cleared[-1])
         assert received[-1] == Twist()

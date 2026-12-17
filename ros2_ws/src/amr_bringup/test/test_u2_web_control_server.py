@@ -692,7 +692,7 @@ def test_server_review_fixes_map_clear_ws_lifecycle_ipc_errors_and_413(tmp_path,
                     _, pl = await _read_server_ws_frame(r1)
                     f = json.loads(pl)
                     if f['type'] == 'command_result' and f['requestId'] == 'c1':
-                        ep1 = f['controlEpoch']
+                        assert f['controlEpoch'] >= 1
                         break
 
                 # Broadcast status increments snapshotSeq ONCE for both tabs

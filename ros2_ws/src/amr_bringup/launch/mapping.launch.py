@@ -14,7 +14,9 @@ import yaml
 
 
 def launch_setup(context):
-    share = lambda name: Path(get_package_share_directory(name))
+    def share(name):
+        return Path(get_package_share_directory(name))
+
     bringup = share('amr_bringup')
     simulation = share('amr_simulation')
     hardware = yaml.safe_load(Path(
