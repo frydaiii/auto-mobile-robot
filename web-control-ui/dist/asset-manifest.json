@@ -4,18 +4,18 @@
   "files": [
     {
       "path": "app.js",
-      "sha256": "d09c304b87568fc820b81bc056f973fef75f6a0697550ba32b2d3eda736d4a78",
-      "bytes": 66336
+      "sha256": "48bfdfb7ee01f96c62d3080b1e612b08293b85aec4118809a476492c8a25ae1b",
+      "bytes": 66762
     },
     {
       "path": "index.html",
-      "sha256": "cf5e66a4cf970c81b84cdd589779dfa6ad70e29982cb3c2b21fa3886827f6299",
-      "bytes": 9040
+      "sha256": "9bf92d901ce79d064a998c82a00d4af2fa9acea6ba0195ad22ef25e4725b1c0f",
+      "bytes": 9154
     },
     {
       "path": "styles.css",
-      "sha256": "1237bbe89813c40a9b4dc83762cdaddc3d0fff19d3b9cd83364108c749430e10",
-      "bytes": 8170
+      "sha256": "efd3f765321bee924ceb95a29cab308153a6abd98e3caead5cb9b85181a99c00",
+      "bytes": 8585
     }
   ]
 }

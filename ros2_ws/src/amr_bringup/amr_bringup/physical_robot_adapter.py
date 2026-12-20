@@ -467,6 +467,16 @@ class PhysicalMotionGate(SimulationModeGate):
         self._manual_local_deadline_ns = 0
         self._manual_waiting = False
 
+    def _blocking_controller_fault(self, now: int) -> str:
+        """Allow clearing transient link/input faults once all required sensors are fresh again.
+
+        CONTROLLER_OUTPUT_FAULT (motor driver error) remains permanently blocking.
+        """
+        fault = self.observations.controller_fault
+        if fault in FAULTS[1:4] and self.observations.required_fresh(now):
+            return ''
+        return fault
+
     def request_mode(self, mode):
         now = self._clock()
         self.advance(now)
@@ -478,7 +488,7 @@ class PhysicalMotionGate(SimulationModeGate):
             not self.observations.connected
             or not self.observations.required_fresh(now)
             or self.observations.waiting_for_permission
-            or bool(self.observations.controller_fault)
+            or bool(self._blocking_controller_fault(now))
             or self._state == 'inhibited'
             or (self._fault is not None and not self._is_benign_startup_fault())
         ):
@@ -510,7 +520,7 @@ class PhysicalMotionGate(SimulationModeGate):
         now = self._clock()
         if (
             not self.observations.connected
-            or bool(self.observations.controller_fault)
+            or bool(self._blocking_controller_fault(now))
             or not self.observations.required_fresh(now)
         ):
             return False

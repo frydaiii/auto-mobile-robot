@@ -1,5 +1,7 @@
 #include "local_link.hpp"
 
+#include <cstdio>
+
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_random.h"
@@ -69,8 +71,20 @@ bool LocalLink::start(const LinkSettings &settings) {
     std::memcpy(config.sta.ssid, settings.ssid.data(), sizeof(config.sta.ssid));
     std::memcpy(config.sta.password, settings.wifi_password.data(), sizeof(config.sta.password));
     config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+#ifdef CONFIG_AMR_WIFI_BSSID
+    if (CONFIG_AMR_WIFI_BSSID[0] != '\0') {
+        unsigned int mac[6]{};
+        if (std::sscanf(CONFIG_AMR_WIFI_BSSID, "%2x:%2x:%2x:%2x:%2x:%2x", &mac[0], &mac[1], &mac[2], &mac[3],
+                        &mac[4], &mac[5]) != 6)
+            return false;
+        for (int i = 0; i < 6; ++i)
+            config.sta.bssid[i] = static_cast<std::uint8_t>(mac[i]);
+        config.sta.bssid_set = true;
+    }
+#endif
     return esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK && esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK &&
-           esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK && esp_wifi_start() == ESP_OK;
+           esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK && esp_wifi_start() == ESP_OK &&
+           esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK;
 }
 
 bool LocalLink::ready() {

@@ -198,6 +198,10 @@ export class WebControlApp {
   _bindDomEvents() {
     const byId = (id) => this._doc.getElementById(id);
 
+    this._on(byId('btn-clear-inhibit'), 'click', () => {
+      this.sendFrame({ type: 'clear_inhibit', requestId: this._nextRequestId() });
+    });
+
     this._on(byId('btn-take-control'), 'click', () => {
       this.sendFrame({ type: 'take_control', requestId: this._nextRequestId() });
     });

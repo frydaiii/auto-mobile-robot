@@ -25,6 +25,9 @@ CONFIG_AMR_LEFT_B=5
 CONFIG_AMR_RIGHT_A=6
 CONFIG_AMR_RIGHT_B=7
 
+# Pin to the closer 1015_2 AP so ESP32-S3 does not hop to the weaker mesh node.
+CONFIG_AMR_WIFI_BSSID="04:5f:a6:71:a0:1d"
+
 # C3 UDP link ports (defaults matching physical_mapping.template.yaml)
 CONFIG_AMR_C3_PORT=31414
 CONFIG_AMR_C3_PEER_PORT=31415
@@ -47,5 +50,7 @@ CONFIG_AMR_LINEAR_LIMIT_MM_S=180
 # Measured LD14 mount offset via baseline-vs-front difference scan (FRONT=0 deg, RIGHT=270 deg).
 CONFIG_AMR_LIDAR_OFFSET_BINS=138
 
+# Floor-calibrated breakaway duty so low-speed turns (0.3-0.6 rad/s) overcome static friction.
+CONFIG_AMR_MIN_DUTY=95
 # Floor-calibrated upper motor duty (~70% PWM -> duty ~120 at 0.12 m/s planner cruise).
 CONFIG_AMR_MAX_DUTY=180

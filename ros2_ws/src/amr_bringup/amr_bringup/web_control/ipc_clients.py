@@ -175,3 +175,6 @@ class LocalUnixIpcClients:
 
     def send_stop(self, reason: str) -> dict:
         return seqpacket_request(self.gate_sock, {'op': 'stop', 'reason': str(reason)}, GATE_CMD_TIMEOUT_S)
+
+    def clear_inhibit(self) -> dict:
+        return seqpacket_request(self.gate_sock, {'op': 'clear_inhibit'}, GATE_MODE_TIMEOUT_S)

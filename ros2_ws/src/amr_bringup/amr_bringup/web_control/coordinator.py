@@ -314,6 +314,8 @@ class OperatorControlCoordinator:
                 return self._handle_resume_mapping(session_id, payload, request_id, gate_state, mapping_status)
             if action == 'switch_mode':
                 return self._handle_switch_mode(session_id, payload, request_id, gate_state, mapping_status)
+            if action == 'clear_inhibit':
+                return self._handle_clear_inhibit(session_id, request_id)
             if action == 'drive_hold':
                 return self._handle_drive_hold(session_id, payload, gate_state)
             if action == 'drive_stop':
@@ -426,6 +428,13 @@ class OperatorControlCoordinator:
             ),
             broadcast_status=True,
         )
+
+    def _handle_clear_inhibit(self, session_id: str, request_id: str) -> CommandOutcome:
+        cur = self._control_lease
+        if cur.holder_session_id is not None and cur.holder_session_id != session_id:
+            return self._reject(request_id, 'clear_inhibit', 'NOT_CONTROLLER')
+        self._audit.log('clear_inhibit', control_epoch=cur.control_epoch, client_session_id=session_id)
+        return CommandOutcome(ipc_action={'op': 'clear_inhibit', 'requestId': request_id})
 
     def _handle_stop_mapping(
         self, session_id: str, payload: dict, request_id: str, mapping_status: dict

@@ -1416,6 +1416,7 @@ class UiRenderer {
       'badge-pose-text',
       'inhibit-banner',
       'inhibit-banner-text',
+      'btn-clear-inhibit',
       'map-canvas',
       'map-overlay-loading',
       'map-overlay-empty',
@@ -1455,7 +1456,7 @@ class UiRenderer {
 
   render(state, derived, driveUi = { activeDirection: null, inConflict: false }) {
     this._renderBadges(state, derived);
-    this._renderBanner(derived.banner);
+    this._renderBanner(derived.banner, state);
     this._renderMapOverlays(state, derived);
     this._renderHud(state.status, derived);
     this._renderOwnership(state.status, derived);
@@ -1539,15 +1540,19 @@ class UiRenderer {
     }
   }
 
-  _renderBanner(banner) {
+  _renderBanner(banner, state) {
     const el = this._el['inhibit-banner'];
     const textEl = this._el['inhibit-banner-text'];
+    const clearBtn = this._el['btn-clear-inhibit'];
     if (!banner) {
       setVisible(el, false);
+      setVisible(clearBtn, false);
       textEl.textContent = '';
       return;
     }
     setVisible(el, true);
+    const canClear = banner.kind === 'host_inhibit' && state?.status?.ownershipState !== 'controlled_elsewhere';
+    setVisible(clearBtn, canClear);
     el.setAttribute('role', banner.role);
     el.setAttribute('aria-live', banner.ariaLive);
     el.classList.toggle('inhibit-banner-error', banner.severity === 'error');
@@ -1923,6 +1928,10 @@ class WebControlApp {
 
   _bindDomEvents() {
     const byId = (id) => this._doc.getElementById(id);
+
+    this._on(byId('btn-clear-inhibit'), 'click', () => {
+      this.sendFrame({ type: 'clear_inhibit', requestId: this._nextRequestId() });
+    });
 
     this._on(byId('btn-take-control'), 'click', () => {
       this.sendFrame({ type: 'take_control', requestId: this._nextRequestId() });

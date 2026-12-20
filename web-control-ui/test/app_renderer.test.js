@@ -151,6 +151,7 @@ function makeFakeDocument() {
     'badge-pose-text',
     'inhibit-banner',
     'inhibit-banner-text',
+    'btn-clear-inhibit',
     'map-canvas',
     'map-overlay-loading',
     'map-overlay-empty',
@@ -382,6 +383,7 @@ test('UiRenderer renders 5 badges, XSS-safe textContent, focus transfer, and cri
 
   // XSS neutralized cleanly via textContent, role=alert for host inhibit
   assert.equal(doc.getElementById('inhibit-banner').getAttribute('role'), 'alert');
+  assert.equal(doc.getElementById('btn-clear-inhibit').classList.contains('is-hidden'), false);
   assert.equal(
     doc.getElementById('inhibit-banner-text').textContent,
     '<script>alert(1)</script> Watch out'

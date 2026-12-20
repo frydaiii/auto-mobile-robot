@@ -652,6 +652,7 @@ class LaptopMappingService:
         self._recovery = RecoveryController()
         self._odometry = OdometryPoseTracker()
         self._slam_bridge = slam_bridge
+        self._last_obs_epoch: str | None = None
         self._last_wheel_seq = -1
         self._last_lidar_seq = -1
         self._last_map_id: str | None = None
@@ -828,6 +829,12 @@ class LaptopMappingService:
         self._sync_map_context(sess.mapId)
 
         now = self._clock()
+        epoch = getattr(self._adapter, 'epoch', None)
+        if epoch is not None and epoch != self._last_obs_epoch:
+            self._last_obs_epoch = epoch
+            self._last_wheel_seq = -1
+            self._last_lidar_seq = -1
+            self._odometry._last_wheels = None
         health = self._adapter.health(now)
         if any(item.status != 'fresh' for item in health.values()):
             self._renewable_proposal = None

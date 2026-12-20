@@ -150,6 +150,19 @@ void Peripherals::sample_motion(RobotEndpoint &endpoint, std::uint64_t now) {
         endpoint.stale(2);
 }
 
+namespace {
+int wheel_duty(float ratio) {
+    const float magnitude = std::abs(ratio);
+    if (magnitude <= 1e-4f)
+        return 0;
+    constexpr int max_duty = CONFIG_AMR_MAX_DUTY;
+    constexpr int min_duty = CONFIG_AMR_MIN_DUTY < max_duty ? CONFIG_AMR_MIN_DUTY : max_duty;
+    const int duty =
+        min_duty > 0 ? std::lround(min_duty + magnitude * (max_duty - min_duty)) : std::lround(magnitude * max_duty);
+    return ratio < 0 ? -duty : duty;
+}
+} // namespace
+
 bool Peripherals::drive(DriveOutput output) {
     if (!CONFIG_AMR_MAX_DUTY) {
         stop();
@@ -163,8 +176,8 @@ bool Peripherals::drive(DriveOutput output) {
         stop();
         return false;
     }
-    const int a = std::lround(left * CONFIG_AMR_MAX_DUTY);
-    const int b = std::lround(right * CONFIG_AMR_MAX_DUTY);
+    const int a = wheel_duty(left);
+    const int b = wheel_duty(right);
     if (!transmit(motor_, motor_packet(0,
 #ifdef CONFIG_AMR_LEFT_MOTOR_REVERSED
                                        -a

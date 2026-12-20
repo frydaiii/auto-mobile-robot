@@ -70,6 +70,11 @@ config AMR_LINEAR_LIMIT_MM_S
     range 0 1000
     default 0
 
+config AMR_MIN_DUTY
+    int "Calibrated minimum nonzero motor duty (0 disables floor)"
+    range 0 255
+    default 0
+
 config AMR_MAX_DUTY
     int "Calibrated upper motor duty (0 disables motion)"
     range 0 255
@@ -89,6 +94,10 @@ config AMR_IMU_I2C
     hex "MPU6050 I2C address"
     range 0x08 0x77
     default 0x68
+
+config AMR_WIFI_BSSID
+    string "Optional AP BSSID pin (AA:BB:CC:DD:EE:FF, empty disables)"
+    default ""
 
 config AMR_C3_PORT
     int "Robot-side C3 UDP port"

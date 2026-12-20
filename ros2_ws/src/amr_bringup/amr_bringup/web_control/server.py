@@ -479,9 +479,43 @@ class WebControlGatewayServer:
                 self._spawn_command_task(
                     self._execute_mode_switch(requester, action['requestId'], action['targetMode'])
                 )
+            elif op == 'clear_inhibit' and requester is not None:
+                req_id = str(action.get('requestId', ''))
+                self._spawn_command_task(self._execute_clear_inhibit(requester, req_id))
 
         if outcome.broadcast_status:
             self._broadcast_status()
+
+    async def _execute_clear_inhibit(self, requester: BrowserClientSession, request_id: str) -> None:
+        resp = await self._run_ipc(self.ipc.clear_inhibit)
+        if isinstance(resp, dict) and resp.get('ok') and resp.get('recovered'):
+            res = make_command_result(
+                request_id=request_id,
+                action='clear_inhibit',
+                accepted=True,
+                control_epoch=self.coordinator.control_epoch,
+            )
+        elif not isinstance(resp, dict) or resp.get('unavailable'):
+            res = make_command_result(
+                request_id=request_id,
+                action='clear_inhibit',
+                accepted=False,
+                control_epoch=self.coordinator.control_epoch,
+                code='BACKEND_UNAVAILABLE',
+            )
+        else:
+            res = make_command_result(
+                request_id=request_id,
+                action='clear_inhibit',
+                accepted=False,
+                control_epoch=self.coordinator.control_epoch,
+                code='HARDWARE_INHIBITED',
+                message='Cannot clear inhibit yet — verify all sensors are fresh and wheels are stopped.',
+            )
+        await self.poll_once()
+        self._broadcast_status()
+        if requester.client_session_id in self._clients:
+            self._send_json(requester, res)
 
     async def _execute_mapping_op(self, requester: BrowserClientSession, op: str, request_id: str) -> None:
         action_name = 'stop_mapping' if op == 'pause' else 'resume_mapping'
@@ -877,6 +911,9 @@ class WebControlGatewayServer:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if '--ros-args' in raw_argv:
+        raw_argv = raw_argv[: raw_argv.index('--ros-args')]
     parser = argparse.ArgumentParser(prog='amr_web_gateway', description='AMR Local Offline Web Control Gateway')
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--port', type=int, default=8080)
@@ -884,7 +921,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument('--runtime-dir', required=True)
     parser.add_argument('--static-dir', required=True)
     parser.add_argument('--startup-mode', choices=('autonomous', 'manual'), default='autonomous')
-    return parser.parse_args(argv)
+    return parser.parse_args(raw_argv)
 
 
 async def _serve_forever(server: WebControlGatewayServer, host: str) -> None:
